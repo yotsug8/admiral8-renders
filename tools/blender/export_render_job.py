@@ -25,6 +25,13 @@ def digest(path):
         return hashlib.file_digest(source, 'sha256').hexdigest()
 
 
+def verify_textures(scene, job):
+    for name, expected in job.get('textures', {}).items():
+        texture = Path(name)
+        if texture.anchor or not (scene.parent / texture).is_file() or digest(scene.parent / texture) != expected:
+            raise ValueError(f'Внешняя текстура отличается от версии задания: {name}')
+
+
 def read_wav(path):
     with wave.open(str(path), 'rb') as audio:
         rate, count, channels = audio.getframerate(), audio.getnframes(), audio.getnchannels()
@@ -80,6 +87,7 @@ def export(scene, folder, start, stop, wav=None, *, variant=None):
             raise ValueError('Версия задания рендера не поддерживается')
         if digest(scene) != job['source']:
             raise ValueError('Файл .blend отличается от версии задания рендера')
+        verify_textures(scene, job)
         size = tuple(job['size'])
         fps = job['fps']
         if (len(size) != 2 or any(type(side) is not int or side <= 0 or side % 2 for side in size)
@@ -119,6 +127,7 @@ def export(scene, folder, start, stop, wav=None, *, variant=None):
                 raise ValueError('Размер, FPS или число кадров итогового MP4 не совпали с заданием')
             if digest(scene) != job['source']:
                 raise ValueError('Сцена изменилась во время кодирования')
+            verify_textures(scene, job)
             staged.replace(destination)
     return destination
 

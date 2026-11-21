@@ -1,7 +1,8 @@
-"""Render explicit half-open ranges from an already prepared scene.
+"""Render individual frames and half-open ranges from an already prepared scene.
 
-blender -b scene.blend --disable-autoexec --python-exit-code 2
-        -P tools/blender/render_study_frames.py -- --out PATH --range 144:336
+blender -b --factory-startup --disable-autoexec --python-exit-code 2 scene.blend
+        -P tools/blender/render_study_frames.py -- --out PATH --frame 80
+        --range 144:168 --size 240 426 --fps 24 --samples 4 --resume
 No scene preparation, animation edits, or implicit frame-rate conversion.
 """
 import argparse
@@ -11,6 +12,7 @@ import os
 from pathlib import Path
 import struct
 import sys
+from time import perf_counter
 
 import bpy
 
@@ -76,16 +78,82 @@ def complete_png(path, size):
         return source.read() == b'\x00\x00\x00\x00IEND\xaeB`\x82'
 
 
+def snapshot_textures():
+    """Freeze supported relative static image files in this Blender process only."""
+    if bpy.data.libraries or bpy.data.cache_files:
+        raise ValueError('Linked libraries and disk caches require a fresh output without --resume')
+    if any(s.rigidbody_world for s in bpy.data.scenes) or any(
+        m.type in {'CLOTH', 'DYNAMIC_PAINT', 'FLUID', 'PARTICLE_SYSTEM', 'SOFT_BODY', 'OCEAN'}
+        for o in bpy.data.objects for m in o.modifiers
+    ) or any(n.bl_idname in {'GeometryNodeSimulationOutput', 'GeometryNodeBake'}
+             for group in bpy.data.node_groups for n in group.nodes):
+        raise ValueError('Simulation caches require a fresh output without --resume')
+    # Blender's dependency visitor excludes packed files and weak references such
+    # as the factory startup brush library. Weak references don't supply pixels.
+    external = set()
+    unsupported = []
+    def visit(owner, path, _meta):
+        if not isinstance(owner, bpy.types.Image):
+            unsupported.append(owner.name)
+        external.add(Path(bpy.path.abspath(path)).resolve())
+    if hasattr(bpy.data, 'file_path_foreach'):
+        bpy.data.file_path_foreach(visit)
+    else:
+        external.update(Path(p).resolve() for p in bpy.utils.blend_paths(absolute=True, packed=False))
+    if unsupported:
+        raise ValueError(f'{unsupported[0]}: external dependency requires a fresh output without --resume')
+    paths = {}
+    for image in bpy.data.images:
+        if image.source not in {'FILE', 'GENERATED', 'VIEWER'}:
+            raise ValueError(f'{image.name}: image source {image.source} requires a fresh output without --resume')
+        if image.source != 'FILE' or image.packed_file:
+            continue
+        if not image.filepath.startswith('//') or image.use_multiview:
+            raise ValueError(f'{image.name}: --resume needs a single texture relative to the .blend (//...)')
+        key = image.filepath[2:].replace('\\', '/')
+        path = Path(bpy.path.abspath(image.filepath)).resolve(strict=True)
+        if Path(key).anchor or not path.is_file():
+            raise ValueError(f'{image.name}: invalid relative texture path')
+        external.discard(path)
+        paths.setdefault(key, []).append(image)
+    if external:
+        raise ValueError(f'Untracked dependency {min(external)}: use a fresh output without --resume')
+    hashes = {}
+    for key, images in paths.items():
+        path = Path(bpy.data.filepath).parent / key
+        hashes[key] = digest(path)
+        for image in images:
+            image.pack()
+            if not image.packed_file or hashlib.sha256(image.packed_file.data).hexdigest() != hashes[key]:
+                raise ValueError(f'Texture changed while loading: {key}')
+            image.reload()
+    return hashes
+
+
+def limit_samples(scene, maximum):
+    if maximum < 1:
+        raise ValueError('--samples must be positive')
+    if scene.render.engine == 'CYCLES':
+        scene.cycles.samples = min(scene.cycles.samples or maximum, maximum)
+        for layer in scene.view_layers:
+            if layer.samples > maximum:
+                layer.samples = maximum
+        return scene.cycles.samples
+    if scene.render.engine in {'BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT'}:
+        scene.eevee.taa_render_samples = min(scene.eevee.taa_render_samples or maximum, maximum)
+        return scene.eevee.taa_render_samples
+    raise ValueError('--samples requires Cycles or EEVEE')
+
+
 def resume(scene, args, frames, report):
     if not bpy.data.filepath:
         raise ValueError('Сначала сохраните сцену в .blend')
-    external = bpy.utils.blend_paths(absolute=True, packed=False)
-    if external:
-        raise ValueError(f'Для возобновления нужна автономная сцена. Внешняя зависимость: {external[0]}')
+    textures = snapshot_textures()
     source = Path(bpy.data.filepath)
     identity = dict(schema=1, source=digest(source), renderer=digest(Path(__file__).resolve()),
                     build=bpy.app.build_hash.decode('ascii'), scene=scene.name,
-                    size=args.size, fps=args.fps, camera=args.camera, device=args.device)
+                    size=args.size, fps=args.fps, camera=args.camera, device=args.device,
+                    sample_limit=args.samples, samples=report['samples'], textures=textures)
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = args.out / 'render_job.json'
     with file_lock(args.out / 'render.lock'):
@@ -122,19 +190,25 @@ def resume(scene, args, frames, report):
             rendered.append(number)
         if digest(source) != identity['source']:
             raise RuntimeError('Исходная сцена изменена во время рендера. Используйте новую папку кадров')
-        write_json(args.out / 'render_report.json', dict(report, reused=reused, rendered=rendered))
+        if any(digest(source.parent / name) != checksum for name, checksum in textures.items()):
+            raise RuntimeError('External texture changed during the render; start a new proof')
+        write_json(args.out / 'render_report.json', dict(report, reused=reused, rendered=rendered,
+                   seconds=round(perf_counter() - args.started, 3)))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--range', action='append', required=True, dest='ranges')
+    parser.add_argument('--range', action='append', default=[], dest='ranges', metavar='FIRST:STOP')
+    parser.add_argument('--frame', action='append', default=[], type=int, dest='stills')
     parser.add_argument('--size', nargs=2, type=int, default=[360, 640])
     parser.add_argument('--fps', type=int, default=30)
+    parser.add_argument('--samples', type=int, help='Cap samples for a colour proof. Keep the saved scene untouched.')
     parser.add_argument('--camera', help='Named diagnostic camera in the prepared scene')
-    parser.add_argument('--resume', action='store_true', help='Reuse verified frames for an unchanged packed scene')
+    parser.add_argument('--resume', action='store_true', help='Reuse verified frames from a packed scene or checked relative static textures')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     args.out = args.out.resolve()
+    args.started = perf_counter()
     scene = bpy.context.scene
     args.device = configure_device(scene)
     print('Render device: ' + args.device, flush=True)
@@ -149,12 +223,14 @@ def main():
         scene.camera = camera
     if abs(scene.render.fps / scene.render.fps_base - args.fps) > 1e-8:
         raise ValueError('Scene cadence differs: rebuild animation instead of retiming it')
-    frames = []
+    frames = args.stills.copy()
     for item in args.ranges:
         first, stop = map(int, item.split(':'))
         if not scene.frame_start <= first < stop <= scene.frame_end+1:
             raise ValueError('Range outside scene timeline')
         frames.extend(range(first, stop))
+    if not frames or not all(scene.frame_start <= f <= scene.frame_end for f in frames):
+        raise ValueError('Choose at least one --frame or --range on the scene timeline')
     if len(set(frames)) != len(frames) or min(args.size) <= 0:
         raise ValueError('Overlapping ranges or invalid dimensions')
     if args.out.exists() and not args.resume:
@@ -163,8 +239,16 @@ def main():
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
     scene.render.use_file_extension = True
+    samples = limit_samples(scene, args.samples) if args.samples is not None else None
+    if args.samples is not None or args.stills or args.resume:
+        # File Output nodes can write next to the source even with a different --out.
+        for group in bpy.data.node_groups:
+            for node in group.nodes:
+                if node.bl_idname == 'CompositorNodeOutputFile':
+                    node.mute = True
     report = dict(scene=Path(bpy.data.filepath).name, frames=frames, fps=args.fps,
                   size=args.size, blender=bpy.app.version_string, device=args.device,
+                  sample_limit=args.samples, samples=samples,
                   limitations='Prepared scene required; rendering is not visual acceptance.')
     if args.resume:
         resume(scene, args, frames, report)
@@ -172,6 +256,7 @@ def main():
     args.out.mkdir(parents=True)
     for frame in frames:
         render_frame(scene, frame, args.out / f'f{frame:04d}.png')
+    report['seconds'] = round(perf_counter() - args.started, 3)
     (args.out/'render_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
 
 

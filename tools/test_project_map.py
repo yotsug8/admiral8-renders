@@ -1,6 +1,8 @@
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -8,6 +10,15 @@ from tools import project_map
 
 
 class MapTests(unittest.TestCase):
+    def test_state_pipe_preserves_the_language_of_the_handoff(self):
+        raw = subprocess.check_output(
+            [sys.executable, '-B', project_map.__file__, '--state'],
+            env={**os.environ, 'PYTHONIOENCODING': 'ascii'})
+        state = json.loads(raw.decode('utf-8'))
+        catalog = project_map.ROOT / 'examples/quality_regressions.json'
+        self.assertEqual(state['portable_next_trial'],
+                         json.loads(catalog.read_text(encoding='utf-8'))['next_trial'])
+
     def test_restore_distinguishes_clean_checkout_and_broken_local_pointer(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

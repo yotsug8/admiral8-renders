@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 AREAS = {
@@ -106,6 +107,8 @@ def main():
         if args.area or args.find or args.symbols or args.check:
             parser.error('--state is a separate lookup')
         try:
+            if not sys.stdout.isatty():
+                sys.stdout.reconfigure(encoding='utf-8')
             print(json.dumps(recovery_state(ROOT), indent=2, ensure_ascii=False))
         except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
             parser.error(f'Cannot restore project state: {exc}')

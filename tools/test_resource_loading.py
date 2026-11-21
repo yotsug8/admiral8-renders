@@ -21,6 +21,10 @@ Image.new('RGBA', (8, 8), (220, 40, 60, 255)).save(PNG, format='PNG')
 
 
 class FixtureHandler(SimpleHTTPRequestHandler):
+    # Reuse loopback connections across bootstrap resources and reloads instead
+    # of exhausting ephemeral ports with HTTP/1.0 connection churn on Windows.
+    protocol_version = 'HTTP/1.1'
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
@@ -84,6 +88,9 @@ class ResourceLoadingTests(unittest.TestCase):
 
         self.page.route('**/*', local_only)
         self.page.on('pageerror', lambda error: self.failures.append(str(error)))
+        self.page.on('requestfailed', lambda request: self.failures.append(
+            f'Bootstrap request failed: {request.url}: {request.failure}')
+            if urlsplit(request.url).path.endswith('.js') else None)
         self.failures = []
         self.reload()
 
@@ -95,6 +102,7 @@ class ResourceLoadingTests(unittest.TestCase):
         self.page.goto(self.origin + '/video.html')
         self.page.wait_for_function('window.T3 !== undefined')
         self.page.evaluate('document.fonts.ready')
+        self.assertEqual(self.failures, [], 'Bootstrap must load before scene assertions')
 
     @staticmethod
     def src(name):

@@ -117,7 +117,7 @@ def render(mode, out, probe, scene=None, frames=None, *, local_voice=False, full
         raise RuntimeError(f"Неожиданные параметры ролика: {streams}")
     if scene and not frames and not full:
         write_preview(scene, target, int(actual), wav=target.with_suffix(".wav") if local_voice else None)
-    print(f"Проверенный ролик: {target}")
+    print(f"MP4 собран, параметры проверены: {target}")
 
 
 def describe_plan(plan):
@@ -156,7 +156,7 @@ def run_3d_request(args, out):
         plan, timing = cut
         print(json.dumps(plan, ensure_ascii=False, indent=2), flush=True)
         if not args.plan_only:
-            print(f"Проверенный ролик: {revise_cut(out, base, plan, timing)}")
+            print(f"MP4 собран, параметры проверены: {revise_cut(out, base, plan, timing)}")
         return
     sequence = sequence_revision_plan(args.request, base) if base else None
     if sequence is not None:
@@ -165,7 +165,7 @@ def run_3d_request(args, out):
         if not args.plan_only:
             if plan["operation"] not in {"scene_mute", "scene_swap"}:
                 check("3d")
-            print(f"Проверенный ролик: {revise_planned(out, base, plan, insert, hashes, edited, source=source, history=history)}")
+            print(f"MP4 собран, параметры проверены: {revise_planned(out, base, plan, insert, hashes, edited, source=source, history=history)}")
         return
     edited = camera_plan(base) if base else None
     if edited is not None:
@@ -182,7 +182,7 @@ def run_3d_request(args, out):
         result = revise_planned(out, base, plan, insert, hashes, edited)
     else:
         result = revise(out, base, plan, insert, hashes) if base else build(out, plan)
-    print(f"Проверенный ролик: {result}")
+    print(f"MP4 собран, параметры проверены: {result}")
 
 
 def build_local_sequence(snapshot, staged, builder):
@@ -291,7 +291,7 @@ def run_local_3d(args, out):
                 snapshot.rename(staged / snapshot_name)
                 staged.rename(scene_folder)
         render_result = run_project if sequence else run_job
-        print(f"Проверенный ролик: {render_result(config)}")
+        print(f"MP4 собран, параметры проверены: {render_result(config)}")
 
 
 def main():

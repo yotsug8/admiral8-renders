@@ -117,8 +117,28 @@ def render_job(job, scene, folder, wav, *, snapshot=None, variant=None):
         return preview
 
 
-def run_job(config):
+def check_production_review(project, scene):
+    """A production probe must belong to the exact saved scene being rendered."""
+    from tools.review_gate import validate
+
+    project = Path(project).resolve(strict=True)
+    errors = validate(project, stage='render')
+    if errors:
+        raise ValueError('Проба перед производственным рендером не принята:\n' + '\n'.join(errors))
+    data = json.loads(project.read_text(encoding='utf-8-sig'))
+    preview = data['review']['preview']
+    source = next(record for record in preview['artifacts'] if record['role'] == 'source')
+    source_path = (project.parent / source['path']).resolve(strict=True)
+    if source_path != scene.resolve(strict=True):
+        raise ValueError('Проверенная проба относится к другой сцене')
+    if digest(scene) != source['sha256']:
+        raise ValueError('Сцена изменилась после приёмки пробы')
+
+
+def run_job(config, *, review_project=None):
     job = read_job(config)
+    if review_project is not None:
+        check_production_review(review_project, job[1])
     check_tools()
     return render_job(*job)
 
@@ -290,7 +310,11 @@ def main():
     parser.add_argument('--build', type=Path, help='Локальный скрипт Blender для новой папки задания')
     parser.add_argument('--build-arg', action='append', default=[],
                         help='Аргумент скрипта сборки. Для флага используйте --build-arg=--portrait')
+    parser.add_argument('--review-project', type=Path,
+                        help='Проверить принятую пробу из project.json перед рендером существующего job.json')
     args = parser.parse_args()
+    if args.review_project and (args.build or args.project or args.revision):
+        parser.error('--review-project применяется к существующему одиночному job.json')
     if args.build_arg and args.build is None:
         parser.error('--build-arg требует --build')
     if (args.project or args.revision) and args.build is not None:
@@ -299,7 +323,7 @@ def main():
         if args.build is not None:
             build_job(args.job, args.build, args.build_arg)
         run = run_revision if args.revision else run_project if args.project else run_job
-        print(run(args.job))
+        print(run_job(args.job, review_project=args.review_project) if args.review_project else run(args.job))
     except (ValueError, OSError, RuntimeError, EOFError, wave.Error, subprocess.CalledProcessError) as exc:
         raise SystemExit(f'Задание не завершено. {exc}') from None
 

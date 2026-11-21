@@ -12,7 +12,8 @@ AREAS = {
     'render': ['tools/blender/run_render_job.py', 'tools/blender/export_render_job.py',
                'tools/blender/assemble_shots.py', 'tools/render_storage.py', 'tools/media_color.py'],
     'scene': ['tools/scene_request_3d.py', 'tools/scene_revision.py',
-              'tools/blender/scene_plan.py', 'tools/blender/contact_metrics.py'],
+              'tools/blender/scene_plan.py', 'tools/blender/contact_metrics.py',
+              'tools/blender/motion_metrics.py'],
     'dota': ['tools/dota_engine/project.py', 'tools/dota_engine/hero_parts.py',
              'tools/blender/dota_map.py', 'tools/blender/render_scene.py'],
     'audio': ['tools/skit/mix.py', 'tools/skit/voices.py', 'tools/skit/character_voice.py',
@@ -21,7 +22,7 @@ AREAS = {
     'setup': ['requirements.txt', 'tools/paths.py', 'tools/resource_paths.py', 'tools/quickstart.py',
               'tools/project_workspace.py', 'tools/optional_addons.py'],
     'qa': ['tools/check.py', 'tools/check_pipeline.py', 'tools/reference_review.py',
-           'tools/review_gate.py', 'tools/workspace_hygiene.py'],
+           'tools/review_gate.py', 'tools/workspace_hygiene.py', 'examples/quality_regressions.json'],
 }
 
 

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "purpose": "Small repeatable quality regressions. Technical pass never implies artistic acceptance.",
+  "cases": [
+    {
+      "id": "pose-transition",
+      "builder": "tools/blender/study_motion_transition.py",
+      "arguments": ["--out", "out/quality-regressions/transition"],
+      "checks": ["injected rotation jump detected", "smooth counterpart passes same thresholds", "quarter frames"],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
+    {
+      "id": "step-contact",
+      "builder": "tools/blender/study_step_touch.py",
+      "arguments": ["--out", "out/quality-regressions/step", "--mode", "build"],
+      "checks": ["one step", "palm surface contact and release", "two cameras", "negative contact tests"],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
+    {
+      "id": "attention",
+      "builder": "tools/blender/study_pointing.py",
+      "arguments": ["--out", "out/quality-regressions/attention", "--mode", "block", "--case", "both", "--engine", "eevee"],
+      "checks": ["left/right attention targets", "pointing silhouette and contact", "key frames only"],
+      "requires_game_assets": false,
+      "renders_by_default": true
+    },
+    {
+      "id": "finished-sequence",
+      "builder": "tools/blender/paper_lock.py",
+      "arguments": ["--out", "out/quality-regressions/lock"],
+      "render_command": "python tools/blender/run_render_job.py out/quality-regressions/lock/job.json",
+      "checks": ["three camera shots", "gate and boat timing", "light transition", "audio cues", "MP4/source and resume"],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    }
+  ],
+  "limits": ["Rigid study figures do not validate Dota skinning.", "Continuous motion and listening still require actual observation.", "Use a new output directory for each run."]
+}

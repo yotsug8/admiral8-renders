@@ -2,7 +2,7 @@
 
 import unittest
 
-from local_scene_planner import (
+from tools.local_scene_planner import (
     compile_action, compile_contact, compile_lift, compile_plan, compile_push, compile_sequence, plan_request,
 )
 

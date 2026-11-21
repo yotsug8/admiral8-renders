@@ -205,6 +205,76 @@ class ReviewGateTests(unittest.TestCase):
         self.assertTrue(any('plan: brief' in error for error in errors))
         self.assertTrue(any('plan: shots' in error for error in errors))
 
+    def preview(self):
+        self.data['brief'] = {'story': 'A turn ends in a grounded hand contact.'}
+        self.data['shots'] = [{'frames': [1, 30], 'purpose': 'Turn, contact, release.'}]
+        self.data['review']['preview'] = copy.deepcopy(self.data['review'])
+        self.data['requirements'][0]['status'] = 'not_tested'
+        self.write()
+        return self.data['review']['preview']
+
+    def test_render_accepts_reviewed_preview_before_final_verification(self):
+        self.preview()
+        before = self.project.read_bytes()
+        self.assertEqual(validate(self.project, self.guide, stage='render'), [])
+        self.assertEqual(self.project.read_bytes(), before)
+        self.assertTrue(validate(self.project, self.guide, stage='final'))
+
+    def test_render_requires_plan_and_preview(self):
+        self.assertTrue(any('review.preview' in error
+                            for error in validate(self.project, self.guide, stage='render')))
+        self.preview()
+        self.data['shots'] = []
+        self.write()
+        self.assertTrue(any('plan: shots' in error
+                            for error in validate(self.project, self.guide, stage='render')))
+
+    def test_render_rejects_samples_and_audio_metrics(self):
+        preview = self.preview()
+        for name, mode in [('motion', 'sampled'), ('audio', 'technical_decode')]:
+            with self.subTest(observation=name):
+                original = preview['observations'][name]['mode']
+                preview['observations'][name]['mode'] = mode
+                self.write()
+                errors = validate(self.project, self.guide, stage='render')
+                self.assertTrue(any(error.startswith(f'{name}: actual full playback/listening')
+                                    for error in errors), errors)
+                preview['observations'][name]['mode'] = original
+
+    def test_render_rejects_changed_source_and_relabelled_old_observations(self):
+        preview = self.preview()
+        (self.work / 'scene.blend').write_bytes(b'changed scene')
+        self.write()
+        errors = validate(self.project, self.guide, stage='render')
+        self.assertTrue(any('stale or changed file' in error for error in errors), errors)
+        next(record for record in preview['artifacts'] if record['role'] == 'source')['sha256'] = sha256(self.work / 'scene.blend')
+        self.write()
+        errors = validate(self.project, self.guide, stage='render')
+        self.assertTrue(any('observation is not bound' in error for error in errors), errors)
+
+    def test_preview_cannot_hide_known_open_or_waived_defects(self):
+        preview = self.preview()
+        preview['defects'] = []
+        for status in ['open', 'user_waived']:
+            with self.subTest(status=status):
+                self.data['review']['defects'] = [
+                    {'status': status, 'description': 'Wrist enters the tabletop.'}]
+                self.write()
+                errors = validate(self.project, self.guide, stage='render')
+                self.assertTrue(any('unresolved defect' in error for error in errors), errors)
+
+    def test_render_resolved_defect_requires_preview_revision_and_evidence(self):
+        self.preview()
+        defect = {'status': 'verified_fixed', 'description': 'Wrist and tabletop reviewed.',
+                  'revision': dict(self.revision), 'evidence': self.record('review.txt')}
+        self.data['review']['defects'] = [defect]
+        self.write()
+        self.assertEqual(validate(self.project, self.guide, stage='render'), [])
+        defect['revision']['source'] = '0' * 64
+        self.write()
+        self.assertTrue(any('current revision required' in error
+                            for error in validate(self.project, self.guide, stage='render')))
+
     def test_invalid_observation_mode_and_nul_path_report_errors(self):
         self.data['review']['observations']['motion']['mode'] = []
         self.data['review']['artifacts'][0]['path'] = 'video\0.mp4'

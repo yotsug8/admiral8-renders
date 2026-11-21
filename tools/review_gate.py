@@ -3,8 +3,10 @@
 Paths in review.artifacts and requirements[].evidence_files are relative to the
 project.json directory. Each record has path and sha256. Artifacts must include
 roles video and source (the scene or authored input). Read-only by default;
---mark-ready records readiness after validation. Neither mode produces evidence
-or certifies that all applicable rules were found.
+--mark-ready records readiness after validation. The render stage checks the
+plan and review.preview before an expensive render, using the same evidence
+contract as final review. Validation does not produce evidence or certify that
+all applicable rules were found.
 """
 import argparse
 from datetime import datetime
@@ -112,7 +114,7 @@ def validate(project_file, guide=None, stage='final'):
         except OSError as exc:
             errors.append(f'{label}: cannot read {relative}: {exc}')
 
-    if stage == 'plan':
+    if stage in ('plan', 'render'):
         identifiers = set()
         for index, requirement in enumerate(requirements):
             if not isinstance(requirement, dict):
@@ -135,12 +137,21 @@ def validate(project_file, guide=None, stage='final'):
             errors.append('plan: brief must be a nonempty object')
         if not isinstance(shots, list) or not shots or any(not isinstance(shot, dict) or not shot for shot in shots):
             errors.append('plan: shots must be a nonempty list of shot objects')
-        return errors
+        if stage == 'plan':
+            return errors
 
     review = project.get('review')
     if not isinstance(review, dict):
         errors.append('review must be an object')
         review = {}
+    if stage == 'render':
+        preview = review.get('preview')
+        if not isinstance(preview, dict):
+            errors.append('review.preview: reviewed motion preview is required before rendering')
+            preview = {}
+        # Keep one defect list across preview and final review. A preview cannot
+        # hide known defects by supplying its own empty list.
+        review = dict(preview, defects=review.get('defects'))
     if review.get('guide_sha256') != sha256(guide):
         errors.append('review: guide SHA-256 missing or stale; reassess current instructions')
     if not text(review.get('coverage_note')):
@@ -197,6 +208,9 @@ def validate(project_file, guide=None, stage='final'):
             if not text(defect.get('description')) or defect.get('revision') != expected_revision:
                 errors.append(f'defects[{index}]: description and current revision required')
             file_record(defect.get('evidence'), f'defects[{index}].evidence')
+
+    if stage == 'render':
+        return errors
 
     requirements = project.get('requirements')
     if not isinstance(requirements, list) or not requirements:
@@ -276,12 +290,13 @@ def main(argv=None):
     parser.add_argument('project', type=Path, help='Path to the work project.json')
     parser.add_argument('--mark-ready', action='store_true',
                         help='Atomically set ready_for_user_review only after validation passes')
-    parser.add_argument('--stage', choices=('plan', 'final'), default='final')
+    parser.add_argument('--stage', choices=('plan', 'render', 'final'), default='final')
     args = parser.parse_args(argv)
     if args.mark_ready and args.stage != 'final':
         parser.error('--mark-ready requires --stage final')
     errors = mark_ready(args.project) if args.mark_ready else validate(args.project, stage=args.stage)
-    print(json.dumps({'status': 'blocked' if errors else ('plan_ready' if args.stage == 'plan' else 'metadata_ready'), 'errors': errors,
+    success = {'plan': 'plan_ready', 'render': 'render_ready', 'final': 'metadata_ready'}
+    print(json.dumps({'status': 'blocked' if errors else success[args.stage], 'errors': errors,
                      'limits': 'Checks current review records and hashes only; does not certify artistic quality or completeness of instruction coverage.'},
                     ensure_ascii=True, indent=2))
     return 1 if errors else 0

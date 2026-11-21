@@ -1,6 +1,7 @@
 """Print a compact, live source index; no model, network or dependencies required."""
 import argparse
 import ast
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AREAS = {
     'branding': ['tools/creator_brand.py', 'assets/creator/brand.json',
                  'assets/creator/wordmark.png', 'assets/creator/wordmark.provenance.json'],
-    'render': ['tools/blender/run_render_job.py', 'tools/blender/export_render_job.py',
+    'render': ['tools/blender/run_render_job.py', 'tools/blender/render_study_frames.py', 'tools/blender/export_render_job.py',
                'tools/blender/assemble_shots.py', 'tools/render_storage.py', 'tools/media_color.py'],
     'scene': ['tools/scene_request_3d.py', 'tools/scene_revision.py',
               'tools/blender/scene_plan.py', 'tools/blender/contact_metrics.py',
@@ -59,6 +60,39 @@ def describe(path):
         elif isinstance(node, ast.ClassDef):
             print(f'  {node.lineno}: class {node.name}')
 
+def recovery_state(root):
+    """Read the local work pointer, or the portable trial when no work is present."""
+    root = Path(root).resolve()
+    suite = root / 'examples/quality_regressions.json'
+    trial = json.loads(suite.read_text(encoding='utf-8-sig'))['next_trial']
+    state = {'guide': 'PROJECT_GUIDE.md', 'trial_catalog': 'examples/quality_regressions.json',
+             'portable_next_trial': trial, 'active_project': None}
+    if (root / '.git').exists():
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=root).decode('utf-8').rstrip('\r\n')
+        state['git'] = {'head': git('rev-parse', 'HEAD'),
+                        'status': git('-c', 'core.quotepath=false', 'status', '--short', '--branch').splitlines()}
+    else:
+        state['git'] = None
+    workspace = root / 'out/workspace.json'
+    if not workspace.is_file():
+        state['mode'] = 'clean_checkout'
+        return state
+    local = json.loads(workspace.read_text(encoding='utf-8-sig'))
+    state['mode'] = 'local_workspace'
+    state['last_closed_project'] = local.get('last_closed_project')
+    pointer = local['active_project']
+    if pointer is not None:
+        if not isinstance(pointer, str) or not pointer or Path(pointer).is_absolute():
+            raise ValueError('Expected a relative project.json path in out/workspace.json')
+        project = (workspace.parent / pointer).resolve()
+        if project.name != 'project.json' or not project.is_relative_to(workspace.parent):
+            raise ValueError('Active project must be a project.json inside out/')
+        data = json.loads(project.read_text(encoding='utf-8-sig'))
+        state['active_project'] = {'file': project.relative_to(root).as_posix(), 'id': data['id'],
+                                   'status': data['status'], 'next_step': data['next_step']}
+    return state
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -66,7 +100,16 @@ def main():
     parser.add_argument('--find', help='Case-insensitive fragment of a tracked path')
     parser.add_argument('--symbols', action='store_true', help='Top-level Python signatures and imports')
     parser.add_argument('--check', action='store_true', help='Fail if an indexed entry is missing')
+    parser.add_argument('--state', action='store_true', help='Show live Git, current work and portable next trial')
     args = parser.parse_args()
+    if args.state:
+        if args.area or args.find or args.symbols or args.check:
+            parser.error('--state is a separate lookup')
+        try:
+            print(json.dumps(recovery_state(ROOT), indent=2, ensure_ascii=False))
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+            parser.error(f'Cannot restore project state: {exc}')
+        return
     missing = [p for group in AREAS.values() for p in group if not (ROOT / p).is_file()]
     if missing:
         parser.error('Missing indexed files: ' + ', '.join(missing))

@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
   "purpose": "Small repeatable quality regressions. Technical pass never implies artistic acceptance.",
+  "next_trial": {
+    "id": "skinned-costume-contact",
+    "objective": "Проверить на новом герое с деформируемой одеждой жест руки у воротника и перенос веса. Снять 1–2 секунды с двух камер и сравнить варианты привязки плеча и подчинённой ткани по видимой форме и контакту.",
+    "acceptance": "У руки есть понятная опора и траектория. В обеих камерах видны поворот плеча и контакт, ткань и борода сохраняют форму без видимого пробоя на протяжении перехода.",
+    "inputs": "Использовать подходящую модель из законно полученных ресурсов. В чистой поставке игровых моделей нет. Источник и право использования проверить до подключения.",
+    "limits": "Условный жёсткий персонаж и удачная поза в одном ракурсе не подтверждают качество деформаций настоящего героя."
+  },
   "cases": [
+    {
+      "id": "forest-depth",
+      "builder": "tools/blender/env_proof.py",
+      "arguments": ["--case", "forest", "--assets", "out/study/engine-proofs/assets", "--out", "out/study/engine-proofs/forest"],
+      "resources": "examples/engine_proofs/env_resources.json",
+      "checks": ["First and last view through the trees", "Read the trail around the bend", "Compare needle alpha on identical geometry, light and camera"],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
+    {
+      "id": "panel-paint",
+      "builder": "tools/blender/env_proof.py",
+      "arguments": ["--case", "panel", "--assets", "out/study/engine-proofs/assets", "--out", "out/study/engine-proofs/panel"],
+      "checks": ["Compare the same moving camera across 12 EEVEE frames", "Check continuity of the painted strip and grazing highlights"],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
+    {
+      "id": "robot-relay",
+      "builder": "tools/blender/study_acting_proof.py",
+      "arguments": ["--model", "out/study/engine-proofs/assets/RobotExpressive.glb", "--out", "out/study/engine-proofs/acting"],
+      "resources": "examples/engine_proofs/acting_resources.json",
+      "checks": ["Compare 48 frames at 24 fps", "Inspect leg and foot attachment under motion", "Gaze, hand contact, button travel and indicator response"],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
     {
       "id": "pose-transition",
       "builder": "tools/blender/study_motion_transition.py",

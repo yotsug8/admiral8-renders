@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -7,6 +8,30 @@ from tools import project_map
 
 
 class MapTests(unittest.TestCase):
+    def test_restore_distinguishes_clean_checkout_and_broken_local_pointer(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'examples').mkdir()
+            (root/'examples/quality_regressions.json').write_text(json.dumps({'next_trial': {'id': 'skin'}}))
+            clean = project_map.recovery_state(root)
+            self.assertEqual(clean['mode'], 'clean_checkout')
+            self.assertEqual(clean['portable_next_trial']['id'], 'skin')
+            out = root/'out'
+            out.mkdir()
+            pointer = out/'workspace.json'
+            pointer.write_text(json.dumps({'active_project': '../project.json'}))
+            with self.assertRaises(ValueError):
+                project_map.recovery_state(root)
+            pointer.write_text(json.dumps({'active_project': 'engine/project.json'}))
+            with self.assertRaises(FileNotFoundError):
+                project_map.recovery_state(root)
+            target = out/'engine/project.json'
+            target.parent.mkdir()
+            target.write_text(json.dumps(dict(id='example', status='closed', next_step='new task')))
+            local = project_map.recovery_state(root)
+            self.assertEqual(local['active_project']['next_step'], 'new task')
+            self.assertEqual(local['active_project']['file'], 'out/engine/project.json')
+
     def test_release_without_git_excludes_local_data(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

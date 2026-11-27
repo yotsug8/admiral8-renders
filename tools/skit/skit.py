@@ -1,12 +1,12 @@
 # Сценка одной командой: короткий сценарий текстом → голоса → тайминг, планы, мимика → рендер в Blender → сведение.
-#   py -3.11 tools/skit/skit.py skits/kryuk.txt            голоса, scene.json и пробы: по кадру на план (половинный размер)
-#   py -3.11 tools/skit/skit.py skits/kryuk.txt --plan     только голоса и scene.json (без Blender)
-#   py -3.11 tools/skit/skit.py skits/kryuk.txt --all      весь ролик: кадры → mp4 → голоса и звуки действий (mix.py, GRADE)
+#   py -3.11 tools/skit/skit.py out/my-film/source/dialogue.txt            голоса, scene.json и пробы: по кадру на план (половинный размер)
+#   py -3.11 tools/skit/skit.py out/my-film/source/dialogue.txt --plan     только голоса и scene.json (без Blender)
+#   py -3.11 tools/skit/skit.py out/my-film/source/dialogue.txt --all      весь ролик: кадры → mp4 → голоса и звуки действий (mix.py, GRADE)
 #   ... --dota                                             ещё и сцена для движка доты (scripts/a8_scene.txt) с анимациями разговора
 # Ролики складываются в out/skits/<название>/, проверки SKIT_FAKE — в qa/skits/<название>/. Сначала пробы — полный рендер после «ок».
 #
-# Сценарий (пример — skits/kryuk.txt):
-#   название: kryuk
+# Формат сценария:
+#   название: my-film
 #   карта: radiant_field                         кусок карты _game/maps/<имя>.glb (локальная подготовка GLB); без неё — плоско
 #   герой pudge -4250 -3220                      актёр = герой в точке карты; «герой pudge2 pudge x y» — второй такой же
 #   герой sniper -3350 -3220 стойка sniper_idle_aggressive
@@ -24,7 +24,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, ENG); sys.path.insert(0, os.path.jo
 from paths import BLENDER
 TROUPE = os.path.join(REPO, "_game", "data", "troupe.json")
 
-# эмоции — веса морфов лица (FACS доты, tools/blender/face.py); подобраны на «Крюке»
+# эмоции — веса морфов лица (FACS доты, tools/blender/face.py)
 EMO = {
     "доволен": {"squint": 0.5, "cheekRaiser": 0.4, "lipCornerPuller": 0.3, "browLowerer": 0.3},
     "не верит": {"innerBrowRaiser": 0.9, "outerBrowRaiser": 1.0, "upperLidRaiser": 0.7},
@@ -60,7 +60,7 @@ EMO.update({
 EMO.update({"оглушен": EMO["оглушён"], "удивлен": EMO["удивлён"], "злость": EMO["злой"], "радость": EMO["улыбка"]})
 MOOD = {"вверх": "up", "вниз": "down"}
 SHOT = {"крупно": "close", "через плечо": "over", "селфи": "selfie", "наезд": "push", "средний": "medium"}
-# настройки планов render_scene.py (раздел «камера») — как в «Крюке»
+# настройки планов render_scene.py (раздел «камера»)
 P_EST = {"fov": 26, "xf": 0.42, "xb": -0.38, "side": 2.6, "up": 0.1, "down": 0.25}   # общий через плечо, длинный объектив
 # реакция: лицо слушателя крупно по центру (камера ведёт лицо, не кость головы — у Пуджа она на затылке и лицо уходило
 # к краю кадра), неподвижно, почти на уровне глаз

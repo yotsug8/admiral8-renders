@@ -9,6 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_AREAS = ('out', 'qa', 'cache', '_game', '_fv_work')
+LOCAL_ASSET_DIRS = {'abilities', 'anim', 'events', 'heroes', 'items', 'orgs', 'teams', 'ui', 'snd'}
 EXCLUDED = {'.git', 'vendor', '.venv', 'venv', 'env', 'node_modules',
             '.codex-attachments', '.codex-remote-attachments'}
 GENERATED_SUFFIXES = {'.pyc', '.blend', '.blend1', '.mp4', '.exr', '.log'}
@@ -69,7 +70,9 @@ def audit(root=ROOT, external=()):
             tracked_status = 'checked'
             for name in filter(None, tracked.split('\0')):
                 path = PurePosixPath(name)
-                if path.parts[0] in LOCAL_AREAS or path.suffix.lower() in GENERATED_SUFFIXES:
+                local_asset = (len(path.parts) > 1 and path.parts[0] == 'assets' and
+                               path.parts[1] in LOCAL_ASSET_DIRS)
+                if path.parts[0] in LOCAL_AREAS or local_asset or path.suffix.lower() in GENERATED_SUFFIXES:
                     add('tracked_production_or_generated_file', name, 'warning')
     except (OSError, subprocess.CalledProcessError) as exc:
         # A release archive can legitimately have no .git. This is not a passed Git audit.

@@ -33,13 +33,14 @@ class HygieneTests(unittest.TestCase):
                 path.write_bytes(b'keep')
             (root / 'out/empty').mkdir()
             with patch('tools.workspace_hygiene.subprocess.check_output',
-                       side_effect=[str(root).encode(), b'video.py\0out/leak.mp4\0assets/logo.png\0']):
+                       side_effect=[str(root).encode(), b'video.py\0out/leak.mp4\0assets/logo.png\0assets/heroes/private.png\0']):
                 report = audit(root)
             kinds = {(x['kind'], x['path']) for x in report['findings']}
             self.assertIn(('python_cache', 'tools/__pycache__'), kinds)
             self.assertIn(('python_bytecode', 'out/task/orphan.pyc'), kinds)
             self.assertIn(('empty_directory', 'out/empty'), kinds)
             self.assertIn(('tracked_production_or_generated_file', 'out/leak.mp4'), kinds)
+            self.assertIn(('tracked_production_or_generated_file', 'assets/heroes/private.png'), kinds)
             self.assertEqual(sum(x['kind'].startswith('python_') for x in report['findings']), 2)
             for name in paths:
                 self.assertEqual((root / name).read_bytes(), b'keep')

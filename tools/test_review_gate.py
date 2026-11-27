@@ -290,16 +290,16 @@ class ReviewGateTests(unittest.TestCase):
         self.assertEqual(self.project.read_bytes(), before)
         self.assertEqual(list(self.work.glob('.review-*.tmp')), [])
 
-    def test_explicit_mark_ready_updates_only_status(self):
-        self.assertEqual(mark_ready(self.project, self.guide), [])
-        expected = copy.deepcopy(self.data)
-        expected['status'] = 'ready_for_user_review'
-        self.assertEqual(json.loads(self.project.read_text()), expected)
+    def test_unversioned_metadata_is_auditable_but_cannot_be_marked_ready(self):
+        before = self.project.read_bytes()
+        self.assertTrue(any('story contract' in error for error in mark_ready(self.project, self.guide)))
+        self.assertEqual(self.project.read_bytes(), before)
         self.assertEqual(list(self.work.glob('.review-*.tmp')), [])
 
     def test_failed_atomic_write_preserves_original(self):
         before = self.project.read_bytes()
-        with patch('tools.review_gate.os.replace', side_effect=PermissionError('locked')):
+        with patch('tools.review_gate.validate', return_value=[]), \
+                patch('tools.review_gate.os.replace', side_effect=PermissionError('locked')):
             self.assertTrue(mark_ready(self.project, self.guide))
         self.assertEqual(self.project.read_bytes(), before)
         self.assertEqual(list(self.work.glob('.review-*.tmp')), [])

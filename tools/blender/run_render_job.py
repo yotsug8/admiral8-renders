@@ -49,6 +49,12 @@ def build_job(config, builder, builder_args=()):
         raise ValueError('Для --build нужны локальный скрипт .py и выходной путь …/job.json')
     if any(arg in ('--', '--out') or arg.startswith('--out=') for arg in builder_args):
         raise ValueError('Папка сборки определяется путём к job.json')
+    workspace = enclosing_workspace(config)
+    if workspace:
+        from tools.review_gate import validate
+        errors = validate(workspace, stage='plan', require_contract=True)
+        if errors:
+            raise ValueError('Blocking plan: ' + '\n'.join(errors))
     check_tools()
     folder = config.parent
     with file_lock(folder.with_name(folder.name + '.build.lock')):
@@ -117,12 +123,24 @@ def render_job(job, scene, folder, wav, *, snapshot=None, variant=None):
         return preview
 
 
+def enclosing_workspace(config):
+    """Find the production state surrounding a job, not an unrelated shot-list JSON."""
+    for parent in Path(config).resolve().parents:
+        state = parent / 'project.json'
+        if state.is_file():
+            project = json.loads(state.read_text(encoding='utf-8-sig'))
+            if isinstance(project, dict) and ('story' in project or
+                    ('prompt' in project and 'requirements' in project)):
+                return state
+    return None
+
+
 def check_production_review(project, scene):
     """A production probe must belong to the exact saved scene being rendered."""
     from tools.review_gate import validate
 
     project = Path(project).resolve(strict=True)
-    errors = validate(project, stage='render')
+    errors = validate(project, stage='render', require_contract=True)
     if errors:
         raise ValueError('Проба перед производственным рендером не принята:\n' + '\n'.join(errors))
     data = json.loads(project.read_text(encoding='utf-8-sig'))
@@ -130,17 +148,50 @@ def check_production_review(project, scene):
     source = next(record for record in preview['artifacts'] if record['role'] == 'source')
     source_path = (project.parent / source['path']).resolve(strict=True)
     if source_path != scene.resolve(strict=True):
+        from tools.story_review import source_members
+        artifacts = {record['role']:record for record in preview['artifacts']}
+        if 'source_manifest' in artifacts and scene.resolve() in source_members(project.parent, artifacts):
+            return
         raise ValueError('Проверенная проба относится к другой сцене')
     if digest(scene) != source['sha256']:
         raise ValueError('Сцена изменилась после приёмки пробы')
 
 
-def run_job(config, *, review_project=None):
+def check_workspace_jobs(project, jobs, probe):
+    if not project:
+        return
+    if probe:
+        from tools.review_gate import validate
+        errors = validate(project, stage='plan', require_contract=True)
+        if errors:
+            raise ValueError('Blocking plan: ' + '\n'.join(errors))
+        story = json.loads(project.read_text(encoding='utf-8-sig'))['story']
+        target = story['target_size']
+        native_frames = sum(job['frames'][1]-job['frames'][0] for job, _, _, _ in jobs
+                            if job['size'][0]*job['size'][1] >= target[0]*target[1])
+        if native_frames >= story['frames'] and native_frames > 1:
+            raise ValueError('Use a smaller motion probe or a native detail sample of the risky interval')
+    else:
+        for scene in dict.fromkeys(job[1] for job in jobs):
+            check_production_review(project, scene)
+
+
+def run_job(config, *, review_project=None, probe=False):
     job = read_job(config)
-    if review_project is not None:
-        check_production_review(review_project, job[1])
+    owner = enclosing_workspace(config)
+    if owner and review_project and owner != Path(review_project).resolve():
+        raise ValueError('Job belongs to a different production workspace')
+    check_workspace_jobs(owner or review_project, [job], probe)
     check_tools()
-    return render_job(*job)
+    preview = render_job(*job)
+    workspace = owner or review_project
+    if workspace and not probe:
+        state = json.loads(Path(workspace).read_text(encoding='utf-8-sig'))
+        start, stop = job[0]['frames']
+        if 'finish' in state and stop-start == state.get('story', {}).get('frames'):
+            from tools.finish_film import finish_film, job_picture
+            return finish_film(workspace, picture=job_picture([job]), source_wav=job[3])
+    return preview
 
 
 def join_project_audio(jobs, destination):
@@ -180,7 +231,7 @@ def join_project_audio(jobs, destination):
     return destination
 
 
-def run_project(config):
+def run_project(config, *, probe=False):
     from tools.blender.assemble_shots import assemble
 
     config = config.resolve(strict=True)
@@ -193,6 +244,10 @@ def run_project(config):
     if not isinstance(data['shots'], list) or len(data['shots']) < 2:
         raise ValueError('В проекте нужны хотя бы два задания')
     jobs = [read_job(relative_path(config.parent, path)) for path in data['shots']]
+    workspace = enclosing_workspace(config)
+    check_workspace_jobs(workspace, jobs, probe)
+    finish = bool(workspace and not probe and
+                  'finish' in json.loads(workspace.read_text(encoding='utf-8-sig')))
     output = relative_path(config.parent, data['out'])
     if output.suffix.lower() != '.mp4' or not output.is_relative_to(config.parent):
         raise ValueError('out должен указывать на MP4 внутри папки проекта')
@@ -242,7 +297,12 @@ def run_project(config):
             shots = [render_job(job, snapshots[scene], folder, None, snapshot=staging / f'shot-{i:04d}.mp4',
                                 variant='project-picture' if wav is not None else None)
                      for i, (job, scene, folder, _) in enumerate(jobs)]
-            assembled = assemble(shots, staging / 'project.mp4', wav=wav)
+            if finish:
+                from tools.finish_film import finish_film, job_picture
+                assembled = finish_film(workspace, picture=job_picture(jobs),
+                                        output=staging / 'project.mp4', source_wav=wav)
+            else:
+                assembled = assemble(shots, staging / 'project.mp4', wav=wav)
             for source, fingerprint in fingerprints.items():
                 if digest(source) != fingerprint:
                     kind = 'Файл .blend' if source in scene_sources else 'Исходный WAV'
@@ -251,7 +311,7 @@ def run_project(config):
     return output
 
 
-def run_revision(config):
+def run_revision(config, *, probe=False):
     from tools.blender.assemble_shots import replace_frames
 
     config = config.resolve(strict=True)
@@ -273,6 +333,7 @@ def run_revision(config):
         raise ValueError('Позиция вставки должна быть неотрицательным номером кадра')
     if not ready_clip:
         job, scene, folder, wav = read_job(source)
+        check_workspace_jobs(enclosing_workspace(config), [(job,scene,folder,wav)], probe)
         if (not folder.is_relative_to(config.parent) or base.is_relative_to(folder)
                 or output.is_relative_to(folder)):
             raise ValueError('Кэш вставки должен быть в папке ревизии отдельно от её видео')
@@ -304,15 +365,21 @@ def run_revision(config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job', type=Path)
+    parser.add_argument('--probe', action='store_true',
+                        help='In a managed workspace render blocking or a short native detail sample')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--project', action='store_true', help='Собрать упорядоченный список заданий и общий звук')
     modes.add_argument('--revision', action='store_true', help='Собрать новую версию с точечной заменой кадров')
+    modes.add_argument('--finish', action='store_true',
+                       help='Собрать мастер по project.json из готовых sRGB-кадров, цветовых решений и звуковой партитуры')
     parser.add_argument('--build', type=Path, help='Локальный скрипт Blender для новой папки задания')
     parser.add_argument('--build-arg', action='append', default=[],
                         help='Аргумент скрипта сборки. Для флага используйте --build-arg=--portrait')
     parser.add_argument('--review-project', type=Path,
                         help='Проверить принятую пробу из project.json перед рендером существующего job.json')
     args = parser.parse_args()
+    if args.finish and (args.build or args.build_arg or args.review_project or args.probe):
+        parser.error('--finish принимает состояние проекта и его сохранённые кадры')
     if args.review_project and (args.build or args.project or args.revision):
         parser.error('--review-project применяется к существующему одиночному job.json')
     if args.build_arg and args.build is None:
@@ -320,10 +387,15 @@ def main():
     if (args.project or args.revision) and args.build is not None:
         parser.error('--project и --revision принимают существующие задания')
     try:
+        if args.finish:
+            from tools.finish_film import finish_film
+            print(finish_film(args.job))
+            return
         if args.build is not None:
             build_job(args.job, args.build, args.build_arg)
         run = run_revision if args.revision else run_project if args.project else run_job
-        print(run_job(args.job, review_project=args.review_project) if args.review_project else run(args.job))
+        print(run_job(args.job, review_project=args.review_project, probe=args.probe)
+              if args.review_project else run(args.job, probe=args.probe))
     except (ValueError, OSError, RuntimeError, EOFError, wave.Error, subprocess.CalledProcessError) as exc:
         raise SystemExit(f'Задание не завершено. {exc}') from None
 

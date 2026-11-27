@@ -1,0 +1,1365 @@
+{
+  "repository": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+  "revision": "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea",
+  "assets": [
+    {
+      "name": "ABeautifulGame",
+      "label": "A Beautiful Game",
+      "tags": [
+        "showcase",
+        "video",
+        "extension"
+      ],
+      "file": "ABeautifulGame.glb",
+      "blob": "f950b8a26e97353ec8dede8e4137dcbb48b2a440",
+      "metadata_blob": "559b0930ad8f64691d60f7bfe54aa7049bfe3488"
+    },
+    {
+      "name": "AlphaBlendModeTest",
+      "label": "Alpha Blend Mode Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "AlphaBlendModeTest.glb",
+      "blob": "f2483d76fa9c97af61a1c2c5b4f7ce548afcf60b",
+      "metadata_blob": "0a64609f85a0889513a2f832ef2b8eea1cc7007f"
+    },
+    {
+      "name": "AnimatedColorsCube",
+      "label": "Animated Colors Cube",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "AnimatedColorsCube.glb",
+      "blob": "0ece8fb4a68cd10f5d2fee3b7cf232a04e36edcd",
+      "metadata_blob": "f2b3bb7f2af36d9915920209367682140ddb30dc"
+    },
+    {
+      "name": "AnimatedMorphCube",
+      "label": "Animated Morph Cube",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "AnimatedMorphCube.glb",
+      "blob": "219d2ac524060e34f13d1253729f563cf76aca97",
+      "metadata_blob": "c63cdab65028fd075d981fec0bffc13e68ffa557"
+    },
+    {
+      "name": "AnimationPointerUVs",
+      "label": "AnimationPointerUVs",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "AnimationPointerUVs.glb",
+      "blob": "1fd7b690793f8523e81d9ff5ecc24225c70160e7",
+      "metadata_blob": "a96de150772e2d8d3bbd733cd70e4a08bd465177"
+    },
+    {
+      "name": "AnisotropyBarnLamp",
+      "label": "Anisotropy Barn Lamp",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "AnisotropyBarnLamp.glb",
+      "blob": "c402216f49148c10267391430391b505594d6305",
+      "metadata_blob": "61a72ea206072b88265c608e8b39c14962144c7a"
+    },
+    {
+      "name": "AnisotropyDiscTest",
+      "label": "Anisotropy Disc Test",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "AnisotropyDiscTest.glb",
+      "blob": "0e6af4702e3ce4674e5ec0c25e8759f5f3d696d0",
+      "metadata_blob": "678df244e63a63f163c8345eaf02ab3b9605a5b1"
+    },
+    {
+      "name": "AnisotropyRotationTest",
+      "label": "Anisotropy Rotation Test",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "AnisotropyRotationTest.glb",
+      "blob": "a4f04c151d1f72e028e592aba82abd2599e04b13",
+      "metadata_blob": "24a2af41c92409ecd59c97305c298e816b4f2789"
+    },
+    {
+      "name": "AnisotropyStrengthTest",
+      "label": "Anisotropy Strength Test",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "AnisotropyStrengthTest.glb",
+      "blob": "6161291c6491c693acc44bbfa7dd1b9fb586f52b",
+      "metadata_blob": "e6c405959ec625b914dd986a250e20aef91d7907"
+    },
+    {
+      "name": "AntiqueCamera",
+      "label": "Antique Camera",
+      "tags": [
+        "core",
+        "testing",
+        "issues"
+      ],
+      "file": "AntiqueCamera.glb",
+      "blob": "519534de08067d5371b5b5063b8e3700e24112b3",
+      "metadata_blob": "eef73b82b26f3294a295efbc67207f7f507c23f5"
+    },
+    {
+      "name": "AttenuationTest",
+      "label": "Attenuation Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "AttenuationTest.glb",
+      "blob": "070457de46c51570cb80963e6603e3979f30101a",
+      "metadata_blob": "5108a854537cc7d1734ba5232a12c7d44537c0d6"
+    },
+    {
+      "name": "Avocado",
+      "label": "Avocado",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "Avocado.glb",
+      "blob": "dd79cb8043a835f8589bf9f8e55c9a2c672360b5",
+      "metadata_blob": "938225ca6afe610437bdfbfbded8a4c056d8acb3"
+    },
+    {
+      "name": "BarramundiFish",
+      "label": "Barramundi Fish",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "BarramundiFish.glb",
+      "blob": "145f6e0fa39dbd0393e3002edb49907943f176d4",
+      "metadata_blob": "58bc1bb0bfce3ff4f5c65ab884ebaafdee27a5f8"
+    },
+    {
+      "name": "BoomBox",
+      "label": "Boom Box",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "BoomBox.glb",
+      "blob": "8d46a04283be023e3dd5154a4a8d65a68abf597c",
+      "metadata_blob": "002a21cfeb7a8b6a353aae5c6ce1bc45070597b2"
+    },
+    {
+      "name": "Box",
+      "label": "Box",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "Box.glb",
+      "blob": "95ec886b6b92b134291fd41d34ac9d5349306e0a",
+      "metadata_blob": "05c31b0b549fb78c5fc046089194a820b1e35a50"
+    },
+    {
+      "name": "BoxAnimated",
+      "label": "Box Animated",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "BoxAnimated.glb",
+      "blob": "69481ec3caeb57428c806fdac08bfbe40d19ff55",
+      "metadata_blob": "877cfa6c69e5076cac4d9e84454b6f6a60ed63ed"
+    },
+    {
+      "name": "BoxInterleaved",
+      "label": "Box with interleaved position and normal attributes",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "BoxInterleaved.glb",
+      "blob": "25cb4046fc4d00d40738c9289f96516b40330220",
+      "metadata_blob": "82c1d298f1c1941524fc8116f2c425f85eac569a"
+    },
+    {
+      "name": "BoxTextured",
+      "label": "Box Textured",
+      "tags": [
+        "core",
+        "issues",
+        "testing"
+      ],
+      "file": "BoxTextured.glb",
+      "blob": "cfd92e78f50ecf81f4ae8a9663638b88513ab025",
+      "metadata_blob": "ae8b3837cdcb68b5839b38e1aa2d5ff39e0c15a0"
+    },
+    {
+      "name": "BoxTexturedNonPowerOfTwo",
+      "label": "Box Textured not 2^N",
+      "tags": [
+        "core",
+        "issues",
+        "testing"
+      ],
+      "file": "BoxTexturedNonPowerOfTwo.glb",
+      "blob": "03cd2acf941a0838722aa3e7243d33a8f459c22e",
+      "metadata_blob": "41410047c886648c86e333d9bc2b7ac27dbfefe2"
+    },
+    {
+      "name": "BoxVertexColors",
+      "label": "Box Vertex Colors",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "BoxVertexColors.glb",
+      "blob": "875d95a9a761af7a0aa28e98d96204e8c2c89143",
+      "metadata_blob": "f217bfb1c0cd38ac3d35db213f21afd558f5f78c"
+    },
+    {
+      "name": "BrainStem",
+      "label": "BrainStem",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "BrainStem.glb",
+      "blob": "88fe89569bedb74926a35b460b8b29ff8b609d01",
+      "metadata_blob": "3d4bf3926a85a76028efe6ceae6a59270327209c"
+    },
+    {
+      "name": "CarConcept",
+      "label": "Car Concept",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "CarConcept.glb",
+      "blob": "c0f38c989a78cc4ba63253b5338705e0afb0142f",
+      "metadata_blob": "2a792cb3852d6319bc13c67851a50e887c20527f"
+    },
+    {
+      "name": "CarbonFibre",
+      "label": "Carbon Fibre Ball",
+      "tags": [
+        "extension"
+      ],
+      "file": "CarbonFibre.glb",
+      "blob": "9ed2885eba443d115246b2324cdb713ee0889009",
+      "metadata_blob": "4d7598ef31a83b7230412afe142df6d6b1e6bfda"
+    },
+    {
+      "name": "CesiumMan",
+      "label": "Cesium Man",
+      "tags": [
+        "core",
+        "issues",
+        "testing"
+      ],
+      "file": "CesiumMan.glb",
+      "blob": "8586c4e6a59bf8ef585c2a685c50a80d28503216",
+      "metadata_blob": "ee8fbeabbe5bd24573b1f584553bdc548b0a42e9"
+    },
+    {
+      "name": "CesiumMilkTruck",
+      "label": "Cesium Milk Truck",
+      "tags": [
+        "core",
+        "issues",
+        "testing"
+      ],
+      "file": "CesiumMilkTruck.glb",
+      "blob": "d5c7cf5a921c77a3a8d6011b9164c217db105008",
+      "metadata_blob": "fb2ec7f4d4f7d17221d5b0daa07003e8db61cdb5"
+    },
+    {
+      "name": "ChairDamaskPurplegold",
+      "label": "Chair Damask Purplegold",
+      "tags": [
+        "extension"
+      ],
+      "file": "ChairDamaskPurplegold.glb",
+      "blob": "0f40b383c76e90b4e3fbc7410a870d75112de65d",
+      "metadata_blob": "e2a791b0806679a1cd2abf5f0a9ad72fd58cf71a"
+    },
+    {
+      "name": "ChronographWatch",
+      "label": "Chronograph Watch",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "ChronographWatch.glb",
+      "blob": "de20dee50756f8720b2107b58591cce3505c96ab",
+      "metadata_blob": "020702b31a749cfa83b08d78e78fc4459f49c702"
+    },
+    {
+      "name": "ClearCoatCarPaint",
+      "label": "Clear Coat Car Paint",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "ClearCoatCarPaint.glb",
+      "blob": "6258704274c6b17609d4a542ad86ff98cd83bd3c",
+      "metadata_blob": "d36ecd700321d09afc24ef378a3ffb547e8e64aa"
+    },
+    {
+      "name": "ClearCoatTest",
+      "label": "KHR_materials_clearcoat Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "ClearCoatTest.glb",
+      "blob": "d55c4ea500d813c4ebf02b0094decc91aedaeaf6",
+      "metadata_blob": "3463713beb6c05dec3fb628c08fd68303377d1a9"
+    },
+    {
+      "name": "ClearcoatWicker",
+      "label": "Clearcoat Wicker",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "ClearcoatWicker.glb",
+      "blob": "dd445122a87fb96132784b628366c609302a8e85",
+      "metadata_blob": "5d819423d3ac41503aae7217541ea82a94610d20"
+    },
+    {
+      "name": "CommercialRefrigerator",
+      "label": "Commercial Refrigerator",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "CommercialRefrigerator.glb",
+      "blob": "dd6d605ad7e175978e18c8fe96ed80814e1a529d",
+      "metadata_blob": "4d979f10a24e39546ceab376678556b57b97e79a"
+    },
+    {
+      "name": "CompareAlphaCoverage",
+      "label": "Compare Alpha Coverage",
+      "tags": [
+        "core",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareAlphaCoverage.glb",
+      "blob": "320b4467fbf2ceac4186aa812f9fa75242d67367",
+      "metadata_blob": "406e6f57cc19832b73d8c2161138a18ec438c64e"
+    },
+    {
+      "name": "CompareAmbientOcclusion",
+      "label": "Compare Ambient Occlusion",
+      "tags": [
+        "core",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareAmbientOcclusion.glb",
+      "blob": "068fbe33c1c41fe8a4339f87410aaa3bd4ef2cfd",
+      "metadata_blob": "c6b01e5e4cfe9e53daf76cf7238cdb5247916206"
+    },
+    {
+      "name": "CompareAnisotropy",
+      "label": "Compare Anisotropy",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareAnisotropy.glb",
+      "blob": "ae878f6ac0e0d771dcf72e8f3f41c2bdd74241f3",
+      "metadata_blob": "4e687e12d5301ac072b81913db10fe8645dd508f"
+    },
+    {
+      "name": "CompareBaseColor",
+      "label": "Compare Base Color",
+      "tags": [
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareBaseColor.glb",
+      "blob": "efb08129080a95720c2c5cfe5d34949a992a8a16",
+      "metadata_blob": "80990c5773865fcb3da7563a5ba002f20ed45452"
+    },
+    {
+      "name": "CompareClearcoat",
+      "label": "Compare Clearcoat",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareClearcoat.glb",
+      "blob": "17147d4848034cecf926b32fa7182b9049bb6eb9",
+      "metadata_blob": "795b8caed7bd729547ab1c4b4b8e7aefdf95f29c"
+    },
+    {
+      "name": "CompareDispersion",
+      "label": "Compare Dispersion",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareDispersion.glb",
+      "blob": "b886731efc9abbfef69da96c4a237450ad077985",
+      "metadata_blob": "f2f67bae3cd7fced3d144e573132b95e7b7a211e"
+    },
+    {
+      "name": "CompareEmissiveStrength",
+      "label": "Compare Emissive Strength",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareEmissiveStrength.glb",
+      "blob": "70b44c57874f8a0be87a4734c47f355a9f985a9d",
+      "metadata_blob": "a106e42ce95d4b55182740348db65e6dc481613e"
+    },
+    {
+      "name": "CompareIor",
+      "label": "Compare IOR",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareIor.glb",
+      "blob": "26a70b0d4139ac71b468d8ccfe11a3e6c24c641d",
+      "metadata_blob": "63ddeadee8b6761f62b2bb6dc20a646f4f21e637"
+    },
+    {
+      "name": "CompareIridescence",
+      "label": "Compare Iridescence",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareIridescence.glb",
+      "blob": "834e01dbb1eea8724745160c76b458ce3ae5ed20",
+      "metadata_blob": "c4de5c7e077f02d8c73860b0b0d129a7cb1fd851"
+    },
+    {
+      "name": "CompareMetallic",
+      "label": "Compare Metallic",
+      "tags": [
+        "core",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareMetallic.glb",
+      "blob": "b7f26161c660339eeaeac179ea14cedea0ed66a6",
+      "metadata_blob": "6b8ca1aeb99271205866d61ce09090a279aa77e5"
+    },
+    {
+      "name": "CompareNormal",
+      "label": "Compare Normal",
+      "tags": [
+        "core",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareNormal.glb",
+      "blob": "8eafa055e2e67c42860c6e8c95905aaf216212d8",
+      "metadata_blob": "6231295f6fe900688402ec8299a288e975fbc582"
+    },
+    {
+      "name": "CompareRoughness",
+      "label": "Compare Roughness",
+      "tags": [
+        "core",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareRoughness.glb",
+      "blob": "e91d1196de661142c212fb358a73c1137d629113",
+      "metadata_blob": "24d1051d8769c734b945abffa367bc3d627d6523"
+    },
+    {
+      "name": "CompareSheen",
+      "label": "Compare Sheen",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareSheen.glb",
+      "blob": "83fe9476f15daaa4fcb91cfda239502c72e2d8b3",
+      "metadata_blob": "c259efd195064df3affa52f80355154118bc87ad"
+    },
+    {
+      "name": "CompareSpecular",
+      "label": "Compare Specular",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareSpecular.glb",
+      "blob": "7fecc3e812ae2a58896bf17e7958d203e06d8fe7",
+      "metadata_blob": "659e77cdf6b5fcc2d8b17263bfd9e5c1b248ea9b"
+    },
+    {
+      "name": "CompareTransmission",
+      "label": "Compare Transmission",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareTransmission.glb",
+      "blob": "063a440ab3efe4a10ae6481463256f53e5b3303d",
+      "metadata_blob": "3de5f61c14b0a081a9ba2116d3e9991475a4915a"
+    },
+    {
+      "name": "CompareVolume",
+      "label": "Compare Volume",
+      "tags": [
+        "extension",
+        "testing",
+        "pbrtest"
+      ],
+      "file": "CompareVolume.glb",
+      "blob": "1dce1aa63284c954777941fb4dc8ea7d89265e46",
+      "metadata_blob": "2f2e26b913c62c97132fc1da1f427c0846f42cbe"
+    },
+    {
+      "name": "Corset",
+      "label": "Corset",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "Corset.glb",
+      "blob": "d162de8a41dcaafeb72306a4e593e54f7b6a22e7",
+      "metadata_blob": "4c3937d43bec50886998ba8fae460c89debe3e81"
+    },
+    {
+      "name": "CubeVisibility",
+      "label": "CubeVisibility",
+      "tags": [
+        "testing"
+      ],
+      "file": "CubeVisibility.glb",
+      "blob": "48e06900a6c8d726d084f7205662fe6ed0347416",
+      "metadata_blob": "cf1093de9d461182259fe3baa6ecb8e3d7bec174"
+    },
+    {
+      "name": "DamagedHelmet",
+      "label": "Damaged Helmet",
+      "tags": [
+        "core",
+        "showcase",
+        "testing",
+        "video"
+      ],
+      "file": "DamagedHelmet.glb",
+      "blob": "2cee76d76a752c92458a8a8294ff3658fdc9d6c7",
+      "metadata_blob": "18631a6e23406c45f7586e55501682eaebe29a88"
+    },
+    {
+      "name": "DiffuseTransmissionPlant",
+      "label": "Diffuse Transmission Plant",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "DiffuseTransmissionPlant.glb",
+      "blob": "5ecabfb34b122c3440c9b008db1451b1983346ad",
+      "metadata_blob": "d7c27c5e9fda51ec6f31efb9a3f0811a69408498"
+    },
+    {
+      "name": "DiffuseTransmissionTeacup",
+      "label": "Diffuse Transmission Teacup",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "DiffuseTransmissionTeacup.glb",
+      "blob": "62a65993057147a8cb0c4a60a33d0062d522ad1f",
+      "metadata_blob": "b18f2503767882bfd9ba85aa3221d651c9639560"
+    },
+    {
+      "name": "DiffuseTransmissionTest",
+      "label": "DiffuseTransmissionTest",
+      "tags": [
+        "video",
+        "written",
+        "extension"
+      ],
+      "file": "DiffuseTransmissionTest.glb",
+      "blob": "2999416d31c96f6b08c2bef6c087f0c75fd227a5",
+      "metadata_blob": "0782fa1c02053c92ccd4f6aa9ed44aa52a323e6a"
+    },
+    {
+      "name": "DirectionalLight",
+      "label": "Directional Light",
+      "tags": [
+        "testing"
+      ],
+      "file": "DirectionalLight.glb",
+      "blob": "8a6ba0380a3b33472906b6f75b2a9b509229d9fb",
+      "metadata_blob": "f0d643929ab263c4e1bc55c0650c7218faa4e3a3"
+    },
+    {
+      "name": "DispersionTest",
+      "label": "Dispersion Test",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "DispersionTest.glb",
+      "blob": "45472057f9fb2b25775d13f28c650dfb9191914a",
+      "metadata_blob": "d35c69472af516596ecc718c1648892e1bebb5c8"
+    },
+    {
+      "name": "DragonAttenuation",
+      "label": "Dragon Attenuation",
+      "tags": [
+        "extension"
+      ],
+      "file": "DragonAttenuation.glb",
+      "blob": "e3dcfd79ee6f26e3b617fb47a89dc033fcb212d9",
+      "metadata_blob": "32deecc6ef6a0217f48390912d5b8b2b4b0734fc"
+    },
+    {
+      "name": "DragonDispersion",
+      "label": "Dragon Dispersion",
+      "tags": [
+        "extension"
+      ],
+      "file": "DragonDispersion.glb",
+      "blob": "3d543293275af845e02e3ea7cdc32b7942f8801a",
+      "metadata_blob": "48ba1984402600fff169444631278939a7291266"
+    },
+    {
+      "name": "Duck",
+      "label": "Duck",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "Duck.glb",
+      "blob": "217170d2bd67051270be974292dc3b834eefe206",
+      "metadata_blob": "06a9d0694ec56f366e6b1d92d1fa82d0a2cfb2ce"
+    },
+    {
+      "name": "EmissiveStrengthTest",
+      "label": "Emissive Strength Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "EmissiveStrengthTest.glb",
+      "blob": "6020aa63ff3e45d5d28be01c11cabc1a6fd06315",
+      "metadata_blob": "9c1f8104ccccf4b04a30c13f5f119883582e8a39"
+    },
+    {
+      "name": "Fox",
+      "label": "Fox",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "Fox.glb",
+      "blob": "1ef5c0d05658caea339680fe581aa2c8302b3365",
+      "metadata_blob": "e2a092d0d8f39703925ac8dc30a1db686a0ba9ac"
+    },
+    {
+      "name": "GlamVelvetSofa",
+      "label": "GlamVelvetSofa",
+      "tags": [
+        "video",
+        "extension"
+      ],
+      "file": "GlamVelvetSofa.glb",
+      "blob": "8deb5ebeb28e4c04a3ed3cd9b59a8679d541beeb",
+      "metadata_blob": "4da9515ce70977ed555706eac87fbc1e587cafe3"
+    },
+    {
+      "name": "GlassBrokenWindow",
+      "label": "Glass Broken Window",
+      "tags": [
+        "video",
+        "extension"
+      ],
+      "file": "GlassBrokenWindow.glb",
+      "blob": "2ee43b1c7bb054d71726bc0163e11316daf76061",
+      "metadata_blob": "8215a2e2e49a88e56b2f72c8729e55d11629edb6"
+    },
+    {
+      "name": "GlassHurricaneCandleHolder",
+      "label": "Glass Hurricane Candle Holder",
+      "tags": [
+        "video",
+        "written",
+        "showcase",
+        "extension"
+      ],
+      "file": "GlassHurricaneCandleHolder.glb",
+      "blob": "78d674e947ea15a6d140cc3edc40b3102c82cbb7",
+      "metadata_blob": "a9be6412ed04b9d96497edb090fe12640ee96709"
+    },
+    {
+      "name": "GlassVaseFlowers",
+      "label": "Glass Vase with Flowers",
+      "tags": [
+        "video",
+        "extension"
+      ],
+      "file": "GlassVaseFlowers.glb",
+      "blob": "3be38c754941576462ff7baa71d438c101fe2bec",
+      "metadata_blob": "0011e557727de6c8be4ad7acd08edc91524aa72c"
+    },
+    {
+      "name": "IORTestGrid",
+      "label": "IORTestGrid",
+      "tags": [
+        "extension"
+      ],
+      "file": "IORTestGrid.glb",
+      "blob": "d5122831c0754a3ed2fdfad47d75e01a400bdbc5",
+      "metadata_blob": "c717f6ca9ec8f773fb2eb44a2f508d8c3013c12b"
+    },
+    {
+      "name": "InterpolationTest",
+      "label": "Interpolation Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "InterpolationTest.glb",
+      "blob": "4200fccc95261f36bf8af58e99f3180968333714",
+      "metadata_blob": "6ff1651e870b7d341ecf2f689a08d28c6fb96f86"
+    },
+    {
+      "name": "IridescenceAbalone",
+      "label": "IridescenceAbalone",
+      "tags": [
+        "extension"
+      ],
+      "file": "IridescenceAbalone.glb",
+      "blob": "ba1db49b02edd47b480b10a66fe98e18b09a07ea",
+      "metadata_blob": "4126ec91e42a82e0d5d9c26f3029546a25724d05"
+    },
+    {
+      "name": "IridescenceLamp",
+      "label": "Iridescence Lamp",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "IridescenceLamp.glb",
+      "blob": "464a54a6ed84321816ae60c1d18bd05f6aedc22f",
+      "metadata_blob": "11f396bec0317b6be9ed7f97c20ac8983b756ab5"
+    },
+    {
+      "name": "IridescenceSuzanne",
+      "label": "Iridescence Suzanne",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "IridescenceSuzanne.glb",
+      "blob": "1d1d591cf59f99f1c7ec0268c5a5556a6f229857",
+      "metadata_blob": "91cdebc9d5344c0e5e845d5ca9a99ca52bb99bcf"
+    },
+    {
+      "name": "IridescentDishWithOlives",
+      "label": "Iridescent Dish with Olives",
+      "tags": [
+        "showcase",
+        "video",
+        "extension"
+      ],
+      "file": "IridescentDishWithOlives.glb",
+      "blob": "0ecd1195d290e331716eed33c769cf8bf090417a",
+      "metadata_blob": "4ec51f33219c1b4a8dde9b66c70aacf8217eba91"
+    },
+    {
+      "name": "Lantern",
+      "label": "Lantern",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "Lantern.glb",
+      "blob": "0c97893aee066b6fa36f7725443b7536c3510d09",
+      "metadata_blob": "f18afe45258587d4fdaf20f56ca216427e59ac4a"
+    },
+    {
+      "name": "LightVisibility",
+      "label": "LightVisibility",
+      "tags": [
+        "testing"
+      ],
+      "file": "LightVisibility.glb",
+      "blob": "861a52358769162b1335b6d69f0c03978ca666d1",
+      "metadata_blob": "20cc866fcb58189bcf631e8d1977c4bf69d9ec9f"
+    },
+    {
+      "name": "LightsPunctualLamp",
+      "label": "Lamp with Punctual Lights",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "LightsPunctualLamp.glb",
+      "blob": "27744e15c3b362e5dd5341489571b91d636a863c",
+      "metadata_blob": "8d80e465c859052fcd3ce543bb57f788abc75c42"
+    },
+    {
+      "name": "MaterialsVariantsShoe",
+      "label": "Materials Variants Shoe",
+      "tags": [
+        "extension",
+        "showcase",
+        "written"
+      ],
+      "file": "MaterialsVariantsShoe.glb",
+      "blob": "696dee7a453ec86294ed11f3f516f9cce79bc99b",
+      "metadata_blob": "f8ab2be845e02079189df872f991ccbb41bf7b41"
+    },
+    {
+      "name": "MetalRoughSpheres",
+      "label": "Metal-Rough Spheres",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "MetalRoughSpheres.glb",
+      "blob": "4118e60506529f6470206593dbf6cb49bf566bec",
+      "metadata_blob": "dd35bee2faf44d824975871d8268cb24ab164294"
+    },
+    {
+      "name": "MetalRoughSpheresNoTextures",
+      "label": "Metal-Rough Spheres (textureless)",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "MetalRoughSpheresNoTextures.glb",
+      "blob": "278b83ac0ffa12aeb025f7bd963b1a993b91a8d7",
+      "metadata_blob": "80b6088da6f90f558ca22d89722891ea21ef4071"
+    },
+    {
+      "name": "MorphPrimitivesTest",
+      "label": "Morph-Primitives Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "MorphPrimitivesTest.glb",
+      "blob": "47314c68348ffa50c1b9d70914e642a0c614d545",
+      "metadata_blob": "cf0cc7549714d1f68c7f44ad491f698c3585f236"
+    },
+    {
+      "name": "MorphStressTest",
+      "label": "Morph Stress Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "MorphStressTest.glb",
+      "blob": "bb892cc648e3e8b28c5009a3553c3534211e360b",
+      "metadata_blob": "554826c78471604dd9d512bf37c2d410b75cdf11"
+    },
+    {
+      "name": "MosquitoInAmber",
+      "label": "Mosquito In Amber",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "MosquitoInAmber.glb",
+      "blob": "aeb8918810ad43fb255dc4943171d00cb4e14eb7",
+      "metadata_blob": "70f70a4a8e24748b07c7021b5992c07a6b308074"
+    },
+    {
+      "name": "MultiUVTest",
+      "label": "MultiUV Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "MultiUVTest.glb",
+      "blob": "69ed2fea3ec35f16485bd6106e059f7f5139b040",
+      "metadata_blob": "85280e5f1b793639c747fae8f7520e85f7648d56"
+    },
+    {
+      "name": "NegativeScaleTest",
+      "label": "Negative Scale Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "NegativeScaleTest.glb",
+      "blob": "00efdedf73eb7c6bf34191f30599dc4ccae40f03",
+      "metadata_blob": "b038c0cbbc7a013fcd563b01ee4aa7a89e7a3307"
+    },
+    {
+      "name": "NodePerformanceTest",
+      "label": "NodePerformanceTest",
+      "tags": [
+        "testing"
+      ],
+      "file": "NodePerformanceTest.glb",
+      "blob": "52313fa8d7af19336a481665ecbe40679724b25d",
+      "metadata_blob": "bbca98d62c208216c4a032156c0922ac0d850675"
+    },
+    {
+      "name": "NodeVisibilityTest",
+      "label": "NodeVisibilityTest",
+      "tags": [
+        "testing"
+      ],
+      "file": "NodeVisibilityTest.glb",
+      "blob": "a396f99cb21aa82d405a9c88eb1748a17fbd6a5d",
+      "metadata_blob": "37dfe9fea55f01edd4e8c8b59384e399f444b415"
+    },
+    {
+      "name": "NormalTangentMirrorTest",
+      "label": "Normal-Tangent Mirror Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "NormalTangentMirrorTest.glb",
+      "blob": "fa9aa492a6293172f47577297714809b868ef069",
+      "metadata_blob": "f455c9e55d1ec96943699a2e4135632c8b20025d"
+    },
+    {
+      "name": "NormalTangentTest",
+      "label": "Normal-Tangent Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "NormalTangentTest.glb",
+      "blob": "855bad5e79527b68e753b594a728b8054af30969",
+      "metadata_blob": "6372fc6726ecf7823f76735139a3ab7aa18a11c6"
+    },
+    {
+      "name": "OrientationTest",
+      "label": "Orientation Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "OrientationTest.glb",
+      "blob": "f8a6b7e4fd3bd1a8596e80970c5a0d9edcefda20",
+      "metadata_blob": "3e361c5c2a99d63904acbca89ff55c775db56f61"
+    },
+    {
+      "name": "PlaysetLightTest",
+      "label": "PlaysetLightTest",
+      "tags": [
+        "test"
+      ],
+      "file": "PlaysetLightTest.glb",
+      "blob": "34014e3338cb741d550ebcc9f23f8c6ba50ee4ea",
+      "metadata_blob": "a62d35e468ac5fcc7382c2f64599bdf2c2c9269e"
+    },
+    {
+      "name": "PointLightIntensityTest",
+      "label": "Point Light Intensity Test",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "PointLightIntensityTest.glb",
+      "blob": "ff8ae9989257512288de8a40e0cf48a1c3076c56",
+      "metadata_blob": "78dcad75fa3e89fc5da49e533fa10de1b939766a"
+    },
+    {
+      "name": "PotOfCoals",
+      "label": "PotOfCoals",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "PotOfCoals.glb",
+      "blob": "6ac80144427c77fca947f46fd403332da4e35ad4",
+      "metadata_blob": "5f361a82d737b9758199d2cc871718e027140417"
+    },
+    {
+      "name": "PotOfCoalsAnimationPointer",
+      "label": "Pot of Coals Animation Pointer",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "PotOfCoalsAnimationPointer.glb",
+      "blob": "70b80a453dbb315a2d2bf402368b6d8c22df68a2",
+      "metadata_blob": "905e8ec5d9ae3e7a06a7ebbaaa4f7fb9b013176a"
+    },
+    {
+      "name": "RecursiveSkeletons",
+      "label": "Recursive Skeletons",
+      "tags": [
+        "core",
+        "testing",
+        "issues"
+      ],
+      "file": "RecursiveSkeletons.glb",
+      "blob": "fc3e6050900ba5662cec3c509478570f7cd0be4d",
+      "metadata_blob": "5f6504275c91f30156bc70ec4fcea489adb11dd7"
+    },
+    {
+      "name": "RiggedFigure",
+      "label": "Rigged Figure",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "RiggedFigure.glb",
+      "blob": "c505a33dfa5ba84bd5f3dd0a85f74ee4c9978322",
+      "metadata_blob": "20a9abf2f42bb0863d0e4f72c40901567da04013"
+    },
+    {
+      "name": "RiggedSimple",
+      "label": "Rigged Simple",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "RiggedSimple.glb",
+      "blob": "d56b94eef74fb085d7e7856a29cbafd0428fbfdc",
+      "metadata_blob": "09910327d943d6239e8875a86f164382f6d5d8f0"
+    },
+    {
+      "name": "ScatterAnemone",
+      "label": "ScatterAnemone",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "ScatterAnemone.glb",
+      "blob": "c04f43d1a5eae5343023d84f3d6d6276303c1125",
+      "metadata_blob": "80bc99a150cbf951135391e2914795d38a519998"
+    },
+    {
+      "name": "ScatterPlant",
+      "label": "ScatterPlant",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "ScatterPlant.glb",
+      "blob": "8d74873adb452cab11c9965c3c0454fadd2495a9",
+      "metadata_blob": "7d5c2f67886fced57fb77a732f2bfc3e0a92abfa"
+    },
+    {
+      "name": "ScatterTest",
+      "label": "ScatterTest",
+      "tags": [
+        "extension",
+        "pbrtest",
+        "testing"
+      ],
+      "file": "ScatterTest.glb",
+      "blob": "827326d4e141384ef1f6c15ffb45bb75d9d37580",
+      "metadata_blob": "a2dbdca9e301a6b4b0bc4d5b3b5515266329186f"
+    },
+    {
+      "name": "ScatteringSkull",
+      "label": "Skull",
+      "tags": [
+        "testing"
+      ],
+      "file": "ScatteringSkull.glb",
+      "blob": "e5344c0c60742db7b1ca2b2146fdb746fd12ee68",
+      "metadata_blob": "5dda8a81364916b169e31a430b07f9d987f06600"
+    },
+    {
+      "name": "SheenChair",
+      "label": "Sheen Chair",
+      "tags": [
+        "showcase",
+        "video",
+        "extension"
+      ],
+      "file": "SheenChair.glb",
+      "blob": "6652347f769f090f76688b727134aef92a9213b9",
+      "metadata_blob": "9bddbfb48f6e0cb242fe90736d5d1f8a7a9802bc"
+    },
+    {
+      "name": "SheenTestGrid",
+      "label": "SheenTestGrid",
+      "tags": [
+        "extension"
+      ],
+      "file": "SheenTestGrid.glb",
+      "blob": "4ecc2bdb26536ac7baa8c83ec471f2eba3cae0e7",
+      "metadata_blob": "356784867438b829ee20d6b5284a01594dc72de2"
+    },
+    {
+      "name": "SheenWoodLeatherSofa",
+      "label": "Sheen Wood Leather Sofa",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "SheenWoodLeatherSofa.glb",
+      "blob": "817b5249f77b4f9a1378defe01ab55da0a44d3fa",
+      "metadata_blob": "c8bb85df95f4bfd7a21fc6d9f8b7d40facd4c201"
+    },
+    {
+      "name": "SimpleInstancing",
+      "label": "Simple Instancing",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "SimpleInstancing.glb",
+      "blob": "0b717bdb30c448a2c985af5d182da862444ebb1c",
+      "metadata_blob": "9acaa9b3c7005a205f29f4522587b4b135185125"
+    },
+    {
+      "name": "SpecGlossVsMetalRough",
+      "label": "SpecGlossVsMetalRough",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "SpecGlossVsMetalRough.glb",
+      "blob": "bee1ac45bcf474f775355fb8ecc4a6fdeb544e6f",
+      "metadata_blob": "4d0a23db147b93b0c22f62b84ce9b1a4a0da5bf4"
+    },
+    {
+      "name": "SpecularSilkPouf",
+      "label": "Specular Silk Pouf",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "SpecularSilkPouf.glb",
+      "blob": "42cf2085131b308464d829cb3bf12f11958fa67d",
+      "metadata_blob": "80afb4c3da0b030d1a72a5d4b69a4f87e1417e75"
+    },
+    {
+      "name": "SpecularTest",
+      "label": "Specular Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "SpecularTest.glb",
+      "blob": "e128f88ff13ad48567e2734e722fe0f4862ff11c",
+      "metadata_blob": "be8fabf88d45aab6df0a7fee11fe294c513de233"
+    },
+    {
+      "name": "SunglassesKhronos",
+      "label": "Sunglasses Khronos",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "SunglassesKhronos.glb",
+      "blob": "c4e26fe077a52cb7be504f4f381074f46711d2b1",
+      "metadata_blob": "40c775f13a481bda6a45565c67fd70f1ed47ba4a"
+    },
+    {
+      "name": "TextureCoordinateTest",
+      "label": "Texture Coordinate Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "TextureCoordinateTest.glb",
+      "blob": "39d3da6fb3abb421a271d9b67f3b15c8a351bc32",
+      "metadata_blob": "300ce192f447d7e9f96d263b321ff1de6459f09c"
+    },
+    {
+      "name": "TextureEncodingTest",
+      "label": "Texture Encoding Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "TextureEncodingTest.glb",
+      "blob": "42500d87529f799a1355b1066378b58d233da933",
+      "metadata_blob": "773229e49893fa3dc74aa748ec4fe90eeb572260"
+    },
+    {
+      "name": "TextureLinearInterpolationTest",
+      "label": "Texture Linear Interpolation Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "TextureLinearInterpolationTest.glb",
+      "blob": "6505e24937c8c26c68751428e91ff86ea1b9465f",
+      "metadata_blob": "89c7c08ddcc4e52e80d0fa19afd64107ab3e425f"
+    },
+    {
+      "name": "TextureSettingsTest",
+      "label": "Texture Settings Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "TextureSettingsTest.glb",
+      "blob": "343cbb15fb4b404cc4efb5ea8e757ebbe7ea907c",
+      "metadata_blob": "65b5acab7b3ae8af63e6e76d754fcc8478adb0c0"
+    },
+    {
+      "name": "TextureTransformMultiTest",
+      "label": "Texture Transform Multi Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "TextureTransformMultiTest.glb",
+      "blob": "874c5775ed9e014abf14534442a52f765f409d97",
+      "metadata_blob": "faff66bcd818c443aa0216687a8ead543e1cdc7c"
+    },
+    {
+      "name": "ToyCar",
+      "label": "Toy Car",
+      "tags": [
+        "showcase",
+        "video",
+        "extension"
+      ],
+      "file": "ToyCar.glb",
+      "blob": "6b3eaab83218894ab27bcf48fcc9a0f7a04be45e",
+      "metadata_blob": "6e92ae21dc17db3de1d0feefd45170ede5dc3def"
+    },
+    {
+      "name": "TrafficCone",
+      "label": "Traffic Cone",
+      "tags": [
+        "extension"
+      ],
+      "file": "TrafficCone.glb",
+      "blob": "c2cc061c7ca0db7654f7d10010602f510b242d00",
+      "metadata_blob": "accc6084f996fb009a1a909b6b3d127c541caf05"
+    },
+    {
+      "name": "TransmissionOrderTest",
+      "label": "Transmission Order Test",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "TransmissionOrderTest.glb",
+      "blob": "bd86e21daa3f25ab4f127ebd2af735f8f13893e3",
+      "metadata_blob": "85120bbea1d48cdab03a553408fc8f6332f7bb68"
+    },
+    {
+      "name": "TransmissionRoughnessTest",
+      "label": "Transmission Roughness Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "TransmissionRoughnessTest.glb",
+      "blob": "4be0cc05f3aed5bbe385abec110f8ed1cc74c4ad",
+      "metadata_blob": "0d9cf03183dea81e57b10bab7175c12adadd7fd7"
+    },
+    {
+      "name": "TransmissionTest",
+      "label": "Transmission Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "TransmissionTest.glb",
+      "blob": "feaa7f8164700fdc9e1acc12ad424b2fc184534f",
+      "metadata_blob": "88fa52ab9690c6829ca05435f004ad4d52ec3fae"
+    },
+    {
+      "name": "TransmissionThinwallTestGrid",
+      "label": "TransmissionThinwallTestGrid",
+      "tags": [
+        "extension"
+      ],
+      "file": "TransmissionThinwallTestGrid.glb",
+      "blob": "e0cf6502969cfe8b995efbfadf0cf7d34005e006",
+      "metadata_blob": "960684730e2a10080d192189158a47541bc03653"
+    },
+    {
+      "name": "USDShaderBallForGltf",
+      "label": "USD Shader Ball for glTF",
+      "tags": [
+        "showcase",
+        "extension"
+      ],
+      "file": "USDShaderBallForGltf.glb",
+      "blob": "d5866377f7db9eda16eed69224ecb3e922f10ffb",
+      "metadata_blob": "eccd8af526758ba6729afa74195b592fa3361450"
+    },
+    {
+      "name": "UnlitTest",
+      "label": "Unlit Test",
+      "tags": [
+        "testing",
+        "extension"
+      ],
+      "file": "UnlitTest.glb",
+      "blob": "6998aea6cf829c962002bee1970226829aa67c2c",
+      "metadata_blob": "559a01d946164eafbee7ba5a674f23b199f77ec1"
+    },
+    {
+      "name": "VertexColorTest",
+      "label": "Vertex Color Test",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "VertexColorTest.glb",
+      "blob": "2bb5e14d57a711a0531abd59cd6dfb3d620d9a74",
+      "metadata_blob": "0fb9075df5068c309be2dc0cccef000e4e8f9923"
+    },
+    {
+      "name": "VirtualCity",
+      "label": "Virtual City",
+      "tags": [
+        "core",
+        "testing"
+      ],
+      "file": "VirtualCity.glb",
+      "blob": "5399ac442c6f14cc48078ff182a83b2acd5a9306",
+      "metadata_blob": "e54c1ed26a34c3106c9f67b7f90f27fdd5107d27"
+    },
+    {
+      "name": "WaterBottle",
+      "label": "Water Bottle",
+      "tags": [
+        "core",
+        "testing",
+        "written"
+      ],
+      "file": "WaterBottle.glb",
+      "blob": "27894ec0ce010ba689e04e4801520ebb5ccc849f",
+      "metadata_blob": "1726a04564525871c9dbb940fdd2388550b782e6"
+    },
+    {
+      "name": "XmpMetadataRoundedCube",
+      "label": "Xmp Metadata Rounded Cube",
+      "tags": [
+        "extension",
+        "testing"
+      ],
+      "file": "XmpMetadataRoundedCube.glb",
+      "blob": "f7d4b4dbc3b8c434e175639fe04d8c373d8d5035",
+      "metadata_blob": "8391de0989d93f4e9f8b931013dc507e03d2be0d"
+    }
+  ]
+}

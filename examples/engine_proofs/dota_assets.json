@@ -1,0 +1,50 @@
+{
+  "world": "dota",
+  "aliases": ["Dota 2", "Dota", "Дота", "Доте", "Доты", "Доту"],
+  "site_context": {
+    "dota:maps/dota/worldnodes/n0_lr0_agg_prop_secretshop_radiant001_0.vmdl_c": [
+      {"group": "merchant", "classname": "ent_dota_shop", "shoptype":"2", "radius_xy_units": 256, "must_be_seen": true,
+       "aliases":["торгов*","лавочник*","продав*","merchant","shopkeeper"]},
+      {"group": "flags", "model": "models/props_structures/secretshop_radiant002_flag.vmdl", "radius_xy_units": 256,
+       "aliases":["флаг*","знам*","flag","flags","banner","banners"]}
+    ]
+  },
+  "entries": [
+    {
+      "name": "Pudge", "kind": "character", "distinctive": true, "unit":"npc_dota_hero_pudge",
+      "aliases": ["Pudge", "Пудж*"],
+      "identities": ["dota:models/heroes/pudge/pudge.vmdl_c"]
+    },
+    {
+      "name": "Kunkka", "kind": "character", "distinctive": true, "unit":"npc_dota_hero_kunkka",
+      "aliases": ["Kunkka", "Кункк*"],
+      "identities": ["dota:models/heroes/kunkka/kunkka.vmdl_c"]
+    },
+    {
+      "name": "Divine Rapier", "kind": "prop", "distinctive": true,
+      "aliases": ["Divine Rapier", "Божественн* рапир*"],
+      "identities": ["dota:models/props_gameplay/divine_rapier.vmdl_c"]
+    },
+    {
+      "name": "Dota Secret Shop", "kind": "location",
+      "aliases": ["Secret Shop", "потайн* лавк*", "тайн* лавк*"],
+      "identities": ["dota:maps/dota/worldnodes/n0_lr0_agg_prop_secretshop_radiant001_0.vmdl_c", "dota:maps/dota/worldnodes/n0_lr0_agg_prop_secretshop_dire001_0.vmdl_c"]
+    },
+    {
+      "name": "Radiant Secret Shop", "kind": "location",
+      "aliases": ["Radiant Secret Shop", "Secret Shop Radiant", "потайн* лавк* Radiant", "потайн* лавк* Света", "лавк* сил Света"],
+      "identities": ["dota:maps/dota/worldnodes/n0_lr0_agg_prop_secretshop_radiant001_0.vmdl_c"]
+    },
+    {
+      "name": "Dire Secret Shop", "kind": "location",
+      "aliases": ["Dire Secret Shop", "Secret Shop Dire", "потайн* лавк* Dire", "потайн* лавк* Тьмы", "лавк* сил Тьмы"],
+      "identities": ["dota:maps/dota/worldnodes/n0_lr0_agg_prop_secretshop_dire001_0.vmdl_c"]
+    },
+    {
+      "name": "Dire Siege Creep", "kind": "prop",
+      "aliases": ["Dire Siege Creep", "Dire Catapult", "осадн* повозк* Dire", "осадн* повозк* Тьмы", "катапульт* Dire", "катапульт* Тьмы"],
+      "unit": "npc_dota_badguys_siege",
+      "identities": ["dota:models/creeps/lane_creeps/creep_bad_siege/creep_bad_siege.vmdl_c"]
+    }
+  ]
+}

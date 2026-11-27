@@ -4,10 +4,13 @@
 # Выпуски без нужных ресурсов пропускаются. Код 1 — ошибки, 2 — неполная проверка/блокировка.
 import argparse
 import glob, json, os, re, subprocess, sys
+from pathlib import Path
 if __package__:
     from .render_storage import file_lock
+    from .workspace_hygiene import LOCAL_ASSET_DIRS
 else:
     from render_storage import file_lock
+    from workspace_hygiene import LOCAL_ASSET_DIRS
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 BAD = re.compile(r"⚠|НЕ НАЙДЕНО|Traceback|Error|ПРОВЕРКА|ВНИМАНИЕ|JS-ошибка")
@@ -33,16 +36,43 @@ def run(cmd, env):
     return r.returncode, lines
 
 
-def needs_game(path):
-    with open(path, encoding="utf-8") as source:
-        data = json.load(source)
-    def visit(value):
+def missing_local_inputs(path):
+    """Identify optional private inputs before an episode starts rendering."""
+    repo = Path(REPO)
+    game = Path(os.environ.get('FV_GAME_DIR', repo / '_game'))
+
+    def visit(value, *, stage_actor=False):
         if isinstance(value, dict):
-            return value.get('type') in ('model', 'stage') or any(visit(v) for v in value.values())
-        if isinstance(value, list):
-            return any(visit(v) for v in value)
-        return isinstance(value, str) and value.replace('\\', '/').startswith(('game:', 'file:_game/'))
-    return visit(data)
+            kind = value.get('type')
+            if kind in ('model', 'stage') and not game.is_dir():
+                yield str(game)
+            animation = value.get('anim')
+            if isinstance(animation, str) and kind != 'model' and not stage_actor:
+                sprites = repo / 'assets/anim' / animation
+                if not any(sprites.glob('*.webp')):
+                    yield str(sprites)
+            for key, item in value.items():
+                yield from visit(item, stage_actor=kind == 'stage' and key == 'actors')
+        elif isinstance(value, list):
+            for entry in value:
+                yield from visit(entry, stage_actor=stage_actor)
+        elif isinstance(value, str):
+            prefix, _, name = value.replace('\\', '/').partition(':')
+            parts = Path(name).parts
+            if prefix == 'game':
+                file = game / 'img' / name
+            elif prefix == 'ability':
+                file = repo / 'assets/abilities' / f'{name}.png'
+            elif prefix == 'file' and (parts[:1] == ('_game',) or
+                    len(parts) > 1 and parts[0] == 'assets' and parts[1] in LOCAL_ASSET_DIRS):
+                file = repo / name
+            else:
+                return
+            if not file.is_file():
+                yield str(file)
+
+    with open(path, encoding='utf-8-sig') as source:
+        return sorted(set(visit(json.load(source))))
 
 
 def main():
@@ -53,8 +83,20 @@ def main():
                         help="Справочник героев для тестовой сборки сценок")
     parser.add_argument("--frames-dir", type=os.path.abspath,
                         help="Дополнительно сохранить отдельные контрольные кадры в указанную папку")
+    parser.add_argument("--quality", action="store_true",
+                        help="Повторить переносимые положительные и отрицательные проверки производства")
     args = parser.parse_args()
     pick = args.prefix
+    if args.quality:
+        if pick or args.troupe or args.frames_dir:
+            parser.error("--quality запускается отдельно от проверки выпусков")
+        catalog = os.path.join(REPO, "examples", "quality_regressions.json")
+        with open(catalog, encoding="utf-8") as source:
+            modules = json.load(source)["regression_modules"]
+        if not modules or not all(re.fullmatch(r"tools\.test_[a-z0-9_]+", name) for name in modules):
+            parser.error("Неверно задан набор регрессий качества")
+        result = subprocess.run([sys.executable, "-B", "-m", "unittest", *modules], cwd=REPO)
+        raise SystemExit(result.returncode)
     if args.troupe and (pick or not os.path.isfile(args.troupe)):
         parser.error("--troupe требует существующий файл и запуск без выбора выпусков")
     troupe = args.troupe or os.path.join(REPO, "_game", "data", "troupe.json")
@@ -69,9 +111,10 @@ def main():
     fails = tested = skipped = 0
     for e in eps:
         name = os.path.splitext(os.path.basename(e))[0]
-        if needs_game(e) and not os.path.isdir(os.path.join(REPO, "_game")):
+        missing = missing_local_inputs(e)
+        if missing:
             skipped += 1
-            print(f"{name}: пропуск — нужны файлы игры (_game/)"); continue
+            print(f"{name}: пропуск — нужны локальные ресурсы: {', '.join(missing)}"); continue
         code, lines = run([sys.executable, "video.py", e, f"qa/check_{name}.mp4"],
                           {"FV_SILENT": "1", "FV_QA_ONLY": "1", "FV_QA_DIR": args.frames_dir or "", "FV_WORKERS": "2"})
         ok = code == 0 and not lines

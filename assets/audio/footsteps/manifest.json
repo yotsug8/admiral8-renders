@@ -1,0 +1,92 @@
+{
+  "title": "Different steps on wood, stone, leaves, gravel and mud",
+  "author": "TinyWorlds",
+  "recordings": "pdsounds.org",
+  "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+  "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+  "archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "files": {
+    "wood03": {
+      "path": "wood03.ogg",
+      "sha256": "9b677c284389163f132b94e1323ea713a4c7ac9d5fba849cf7cbf8b53a1627e2",
+      "surfaces": [
+        "wood"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.02577,
+      "trim_db": 3.8
+    },
+    "wood02": {
+      "path": "wood02.ogg",
+      "sha256": "588bb121bd3db005b4c2a5b55c1cf39b8ec620f820c2123ac1f62748d132dac2",
+      "surfaces": [
+        "wood"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.03725,
+      "trim_db": 16.8
+    },
+    "wood01": {
+      "path": "wood01.ogg",
+      "sha256": "482d97c5e1e6eb7b239be46f25d093ebebb94cefb56eedb04807b6a5dc68e972",
+      "surfaces": [
+        "wood"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.0169,
+      "trim_db": 11.8
+    },
+    "stone01": {
+      "path": "stone01.ogg",
+      "sha256": "99b04d784eb6b531777a64fb0e319f104eb7cdd6b625c1fac68f511605930a2c",
+      "surfaces": [
+        "stone"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.04827,
+      "trim_db": 1.9
+    },
+    "mud02": {
+      "path": "mud02.ogg",
+      "sha256": "354682c2cb340cd787d892d31beb87c45dda94ca6e8363b16828ab2f1d129b82",
+      "surfaces": [
+        "mud"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.0001,
+      "trim_db": 15.1
+    },
+    "leaves02": {
+      "path": "leaves02.ogg",
+      "sha256": "477c35bfd3f740915b24f93cb66364523217692d2749057f9b8be162eb8209f4",
+      "surfaces": [
+        "leaf litter"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.00017,
+      "trim_db": 20.8
+    },
+    "leaves01": {
+      "path": "leaves01.ogg",
+      "sha256": "93b3bbcd06380eec54335d1869924db6ff2cc6c1cb103502133d78484c5ca836",
+      "surfaces": [
+        "leaf litter"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.00023,
+      "trim_db": 13.5
+    },
+    "gravel": {
+      "path": "gravel.ogg",
+      "sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf",
+      "surfaces": [
+        "gravel"
+      ],
+      "kind": "footstep",
+      "attack_s": 0.0181,
+      "trim_db": 6.4
+    }
+  }
+}

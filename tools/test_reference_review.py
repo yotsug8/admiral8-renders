@@ -1,14 +1,103 @@
 """Protect ending coverage and reject invalid requested observations."""
 import unittest
 import hashlib
+import json
+import random
 from pathlib import Path
 import subprocess
 import tempfile
 
-from tools.reference_review import sample_times, technical_review
+from tools.reference_review import blind_packet, sample_times, technical_review, track_template
 
 
 class ReferenceSamplingTests(unittest.TestCase):
+    def test_incremental_catalog_and_scoped_selection(self):
+        from unittest.mock import patch
+        from tools import project_workspace
+        from tools.reference_review import select_references
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            library = root/'resources'/'references'
+            library.mkdir(parents=True)
+            catalog = library/'catalog.json'
+            def media(name, tags, **fields):
+                path = library/name
+                path.write_bytes(name.encode())
+                return dict(id=path.stem, path=name, sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                            tags=tags, **fields)
+            gallery = [media('G7.mp4', ['gameplay', 'холодный свет']),
+                       media('F2.png', ['physics', 'оптика', 'холодный свет'])]
+            def write():
+                catalog.write_text(json.dumps({'entries': gallery}, ensure_ascii=False), encoding='utf8')
+            write()
+            with patch.object(project_workspace, 'RESOURCES', root/'resources'):
+                workspace = project_workspace.create(root/'project', 'study', 'physics without gameplay')
+            report = json.loads((workspace/'qa/reference-selection.json').read_text('utf8'))
+            self.assertEqual([m['id'] for m in report['matches']], ['F2'])
+            self.assertEqual(select_references(catalog, 'silent still life')['matches'], [])
+            gallery.append(media('OPT3.webm', ['refraction', 'оптика']))
+            write()
+            rows = select_references(catalog, 'оптика без F2', exclude=['gameplay'])['matches']
+            self.assertEqual([(m['id'], m['format']) for m in rows], [('OPT3', 'webm')])
+            (library/'OPT3.webm').write_bytes(b'changed since review')
+            gallery[0]['available'] = False
+            gallery[0]['review_proxy'] = media('proxy.mp4', [])
+            write()
+            result = select_references(catalog, '', include=['OPT3','G7'])
+            self.assertEqual(result['unresolved_ids'], ['OPT3'])
+            self.assertEqual(result['matches'][0]['source'], 'review_proxy')
+            self.assertEqual(result['matches'][0]['sha256'], gallery[0]['review_proxy']['sha256'])
+            (library/'review-notes.md').write_text('| F2: 1–3 | Переход через грань. | Example |',
+                                                   encoding='utf8')
+            rows = select_references(catalog, 'graded interface', aspects=['переход через грань'])['matches']
+            self.assertEqual([m['id'] for m in rows], ['F2'])
+            self.assertIn('Переход через грань.', rows[0]['basis'])
+
+    def test_pixel_tracking_keeps_true_gaps_and_detects_a_visible_restart(self):
+        with tempfile.TemporaryDirectory() as temp:
+            movie = Path(temp) / 'detail.mkv'
+            patch = random.Random(71).randbytes(16*16)
+            frames = []
+            for x in (8, 8, None, 32):
+                frame = bytearray(64*48)
+                if x is not None:
+                    for y in range(16):
+                        left = (12+y)*64+x
+                        frame[left:left+16] = patch[y*16:y*16+16]
+                frames.append(frame)
+            subprocess.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','gray','-s','64x48',
+                            '-r','12','-i','pipe:0','-c:v','ffv1',str(movie)],
+                           input=b''.join(frames),check=True)
+            seen = track_template(movie, 0, (8,12,16,16), 1, 3)
+            self.assertEqual([s['xy'] for s in seen['samples']], [[8,12], None, [32,12]])
+            self.assertEqual([s['frame'] for s in seen['samples']], [1,2,3])
+            self.assertAlmostEqual(seen['samples'][-1]['seconds'], .25)
+            self.assertEqual(seen['video_sha256'], hashlib.sha256(movie.read_bytes()).hexdigest())
+            with self.assertRaisesRegex(ValueError, 'beyond'):
+                track_template(movie, 0, (8,12,16,16), 1, 4)
+
+    def test_blind_cut_keeps_full_original_but_exposes_no_plot_metadata_or_sound(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            project = root/'project.json'
+            project.write_text(json.dumps({'prompt': 'secret plot'}), encoding='utf8')
+            source = root/'the-ending.mp4'
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc2=size=64x48:rate=24',
+                            '-f','lavfi','-i','sine=f=440','-t','0.8','-metadata','title=secret plot',
+                            '-metadata:s:v:0','handler_name=plot clue','-c:v','libx264','-c:a','aac',
+                            str(source)], check=True)
+            output = root/'381'
+            report = blind_packet(source, '381', output, project)
+            self.assertEqual((output/'original.mp4').read_bytes(), source.read_bytes())
+            self.assertEqual(report['frames'], 19)
+            self.assertEqual({p.name for p in (output/'view').iterdir()}, {'clip.mp4','0001.jpg','0002.jpg'})
+            info = json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format',
+                                                       '-of','json',str(output/'view/clip.mp4')]))
+            self.assertEqual([s['codec_type'] for s in info['streams']], ['video'])
+            self.assertNotIn('plot', json.dumps(info))
+            with self.assertRaises(FileExistsError):
+                blind_packet(source, '381', output, project)
+
     def test_opening_and_closing_beat_included(self):
         times = sample_times(24, 8)
         self.assertEqual(len(times), 8)

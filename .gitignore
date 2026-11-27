@@ -1,25 +1,45 @@
-cache/
-out/
-_fv_work/
-__pycache__/
+# Личные каталоги производства и локальные результаты
+/cache/
+/out/
+/qa/
+/_game/
+/_fv_work/
+/.codex-attachments/
+/.codex-remote-attachments/
+
+# Игровые изображения, анимации, звуки и знаки сторонних команд
+/assets/abilities/
+/assets/anim/
+/assets/events/
+/assets/heroes/
+/assets/items/
+/assets/orgs/
+/assets/snd/
+/assets/teams/
+/assets/ui/
+
+# Рабочие медиа, архивы и модели локальных инструментов
 *.mp4
-qa/
-_game/
+*.mov
+*.mkv
+*.blend
+*.blend[0-9]*
+*.vpk
+*.vmdl_c
+*.gguf
+*.zip
+*.bundle
+
+# Окружения, кеши и локальные настройки
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
 node_modules/
 .venv/
-.codex-remote-attachments/
-
-# Файлы игровых звуков — только локально
-assets/snd/
-
-# Локальные результаты и кэш инструментов
-.ruff_cache/
-*.pyc
-*.blend1
-
-# Секреты и локальные журналы не публиковать
 .env
 .env.*
 !.env.example
 *.log
-.codex-attachments/
+*.pem
+*.key

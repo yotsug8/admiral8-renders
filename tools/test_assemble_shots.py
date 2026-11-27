@@ -28,7 +28,7 @@ class AssembleShotsTest(unittest.TestCase):
                        check=True)
 
     def test_different_track_time_bases(self):
-        with TemporaryDirectory() as directory:
+        with TemporaryDirectory(prefix='shot #1 ') as directory:
             root = Path(directory)
             clips = []
             for index, (color, timescale, frames) in enumerate(

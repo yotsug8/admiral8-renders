@@ -16,6 +16,11 @@ import os
 from pathlib import Path, PureWindowsPath
 import re
 import tempfile
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.story_review import contract_errors, screening_errors, story_digest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +57,7 @@ def guide_anchors(text):
     return anchors
 
 
-def validate(project_file, guide=None, stage='final'):
+def validate(project_file, guide=None, stage='final', *, require_contract=False):
     """Return all metadata errors without editing the project or its evidence."""
     project_file = Path(project_file).resolve()
     guide = Path(guide) if guide is not None else ROOT / 'PROJECT_GUIDE.md'
@@ -64,6 +69,9 @@ def validate(project_file, guide=None, stage='final'):
         return [f'Cannot read project/guide: {exc}']
     if not isinstance(project, dict):
         return ['Project must be a JSON object']
+    managed = require_contract or 'schema_version' in project or 'story' in project or 'prompt' in project
+    contract = contract_errors(project, project_file.parent) if managed else []
+    errors.extend(contract)
     anchors = guide_anchors(guide_text)
 
     requirements = project.get('requirements')
@@ -77,6 +85,12 @@ def validate(project_file, guide=None, stage='final'):
     for index, requirement in enumerate(requirements):
         if isinstance(requirement, dict) and requirement.get('domain') not in DOMAINS:
             errors.append(f'requirements[{index}]: unknown domain')
+    story = project.get('story')
+    sound = story.get('audio') if isinstance(story, dict) else None
+    if (isinstance(sound, dict) and sound.get('mode') == 'required' and not any(
+            isinstance(r, dict) and r.get('domain') == 'audio' and
+            r.get('status') != 'not_applicable' for r in requirements)):
+        errors.append('audio: required sound must have an applicable review criterion')
 
     def text(value):
         return isinstance(value, str) and bool(value.strip())
@@ -114,7 +128,7 @@ def validate(project_file, guide=None, stage='final'):
         except OSError as exc:
             errors.append(f'{label}: cannot read {relative}: {exc}')
 
-    if stage in ('plan', 'render'):
+    if stage in ('plan', 'render', 'screening'):
         identifiers = set()
         for index, requirement in enumerate(requirements):
             if not isinstance(requirement, dict):
@@ -125,7 +139,7 @@ def validate(project_file, guide=None, stage='final'):
                 errors.append(f'requirements[{index}]: id must be nonempty and unique')
             else:
                 identifiers.add(identifier)
-            if not text(requirement.get('criterion')):
+            if requirement.get('status') != 'not_applicable' and not text(requirement.get('criterion')):
                 errors.append(f'requirements[{index}]: concrete criterion is required')
             source = requirement.get('source', '')
             if not isinstance(source, str) or not source.startswith('PROJECT_GUIDE.md#') or source.split('#', 1)[1] not in anchors:
@@ -144,7 +158,7 @@ def validate(project_file, guide=None, stage='final'):
     if not isinstance(review, dict):
         errors.append('review must be an object')
         review = {}
-    if stage == 'render':
+    if stage in ('render', 'screening'):
         preview = review.get('preview')
         if not isinstance(preview, dict):
             errors.append('review.preview: reviewed motion preview is required before rendering')
@@ -152,6 +166,26 @@ def validate(project_file, guide=None, stage='final'):
         # Keep one defect list across preview and final review. A preview cannot
         # hide known defects by supplying its own empty list.
         review = dict(preview, defects=review.get('defects'))
+    if managed and not contract:
+        errors.extend(screening_errors(project, project_file.parent, review))
+    if stage == 'screening':
+        if not managed:
+            errors.append('screening: a managed story contract is required')
+        defects = review.get('defects')
+        if not isinstance(defects, list):
+            errors.append('screening: unassessed defects')
+        else:
+            media = review.get('artifacts')
+            media = media if isinstance(media, list) else []
+            revision = {r['role']:r.get('sha256') for r in media if isinstance(r,dict)
+                        and r.get('role') in ('source','video')}
+            for defect in defects:
+                if (not isinstance(defect,dict) or defect.get('status') != 'verified_fixed' or
+                        defect.get('revision') != revision or not text(defect.get('description'))):
+                    errors.append('screening: unresolved or unassessed defect')
+                    continue
+                file_record(defect.get('evidence'), 'screening defect')
+        return errors
     if review.get('guide_sha256') != sha256(guide):
         errors.append('review: guide SHA-256 missing or stale; reassess current instructions')
     if not text(review.get('coverage_note')):
@@ -184,8 +218,10 @@ def validate(project_file, guide=None, stage='final'):
     observations = review.get('observations', {})
     if not isinstance(observations, dict):
         observations = {}
-    for name, allowed in [('motion', {'continuous_full_speed'}),
-                          ('audio', {'listened', 'no_audio_stream'})]:
+    audio_modes = {'listened', 'no_audio_stream'}
+    if isinstance(sound, dict) and sound.get('mode') == 'silent':
+        audio_modes.add('verified_silence')
+    for name, allowed in [('motion', {'continuous_full_speed'}), ('audio', audio_modes)]:
         observation = observations.get(name, {})
         if not isinstance(observation, dict):
             observation = {}
@@ -231,7 +267,7 @@ def validate(project_file, guide=None, stage='final'):
         source = requirement.get('source', '')
         if not isinstance(source, str) or not source.startswith('PROJECT_GUIDE.md#') or source.split('#', 1)[1] not in anchors:
             errors.append(f'{label}: source must reference an existing PROJECT_GUIDE.md anchor')
-        if not text(requirement.get('criterion')):
+        if requirement.get('status') != 'not_applicable' and not text(requirement.get('criterion')):
             errors.append(f'{label}: criterion is required')
         status = requirement.get('status')
         if status == 'not_applicable':
@@ -258,7 +294,7 @@ def mark_ready(project_file, guide=None):
     project_file = Path(project_file).resolve()
     try:
         before = project_file.read_bytes()
-        errors = validate(project_file, guide)
+        errors = validate(project_file, guide, require_contract=True)
         if errors:
             return errors
         if project_file.read_bytes() != before:
@@ -290,15 +326,19 @@ def main(argv=None):
     parser.add_argument('project', type=Path, help='Path to the work project.json')
     parser.add_argument('--mark-ready', action='store_true',
                         help='Atomically set ready_for_user_review only after validation passes')
-    parser.add_argument('--stage', choices=('plan', 'render', 'final'), default='final')
+    parser.add_argument('--stage', choices=('plan', 'screening', 'render', 'final'), default='final')
     args = parser.parse_args(argv)
     if args.mark_ready and args.stage != 'final':
         parser.error('--mark-ready requires --stage final')
-    errors = mark_ready(args.project) if args.mark_ready else validate(args.project, stage=args.stage)
-    success = {'plan': 'plan_ready', 'render': 'render_ready', 'final': 'metadata_ready'}
-    print(json.dumps({'status': 'blocked' if errors else success[args.stage], 'errors': errors,
-                     'limits': 'Checks current review records and hashes only; does not certify artistic quality or completeness of instruction coverage.'},
-                    ensure_ascii=True, indent=2))
+    errors = (mark_ready(args.project) if args.mark_ready else
+              validate(args.project, stage=args.stage, require_contract=True))
+    success = {'plan': 'plan_ready', 'screening': 'screening_evidence_ready',
+               'render': 'render_ready', 'final': 'metadata_ready'}
+    output = {'status': 'blocked' if errors else success[args.stage], 'errors': errors,
+              'limits': 'Hashes, decoded media and declared technical scopes do not certify artistic quality.'}
+    if args.stage == 'plan' and not errors:
+        output['contract_sha256'] = story_digest(json.loads(args.project.read_text(encoding='utf-8-sig')))
+    print(json.dumps(output, ensure_ascii=True, indent=2))
     return 1 if errors else 0
 
 

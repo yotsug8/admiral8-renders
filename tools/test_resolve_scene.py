@@ -14,6 +14,15 @@ import video
 
 
 class ResolveSceneTests(unittest.TestCase):
+    def test_local_hero_and_item_do_not_need_network_catalogs(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(video, 'HERE', Path(tmp)):
+            for folder, resolve in [('heroes', video.hero_cutout), ('items', video.item_icon)]:
+                path = Path(tmp) / 'assets' / folder / 'fixture.png'
+                path.parent.mkdir(parents=True)
+                video.Image.new('RGBA', (3, 4), (40, 80, 90, 255)).save(path)
+                with patch.object(video, 'fetch_image', side_effect=AssertionError('unexpected network')):
+                    self.assertEqual(resolve('fixture', {}), path)
+
     def test_lottie_source_directory_is_preserved_without_mutation(self):
         with tempfile.TemporaryDirectory(prefix="lottie_source_") as tmp:
             source = Path(tmp) / "nested" / "anim.json"

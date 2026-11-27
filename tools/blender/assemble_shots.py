@@ -230,9 +230,11 @@ def assemble(sources, output, *, wav=None, lossless=False):
                                 '-pix_fmt', 'yuv420p', '-r', str(profile[1])])
             else:
                 listing.write_text(''.join(f"file '{shot.name}'\n" for shot in shots), encoding='ascii')
-                command.extend(['-f', 'concat', '-safe', '1', '-i', str(listing),
+                # FFmpeg resolves relative entries against the playlist URL.
+                # A '#' in an absolute directory name is a URL fragment.
+                command.extend(['-f', 'concat', '-safe', '1', '-i', listing.name,
                                 '-map', '0:v:0', '-c:v', 'copy'])
-            subprocess.run([*command, '-movflags', '+faststart', str(picture)], check=True)
+            subprocess.run([*command, '-movflags', '+faststart', str(picture)], cwd=folder, check=True)
             if wav is not None:
                 mux_wav(picture, wav, staged, round(duration * AUDIO_RATE), channels)
                 if digest(wav) != wav_hash:

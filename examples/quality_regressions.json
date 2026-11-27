@@ -1,78 +1,328 @@
 {
   "schema_version": 1,
   "purpose": "Small repeatable quality regressions. Technical pass never implies artistic acceptance.",
-  "next_trial": {
-    "id": "skinned-costume-contact",
-    "priority": "Повысить художественное качество новых видео в коротких независимых испытаниях персонажей и анимации, окружения, материалов и света. Три предыдущие пробы показали локальные улучшения. Общий рост качества пока не подтверждён.",
-    "objective": "Проверить на новом герое с деформируемой одеждой жест руки у воротника и перенос веса. Снять 1–2 секунды с двух камер и сравнить варианты привязки плеча и подчинённой ткани по видимой форме и контакту.",
-    "acceptance": "У руки есть понятная опора и траектория. В обеих камерах видны поворот плеча и контакт, ткань и борода сохраняют форму без видимого пробоя на протяжении перехода.",
-    "inputs": "Использовать подходящую модель из законно полученных ресурсов. В чистой поставке игровых моделей нет. Источник и право использования проверить до подключения.",
-    "limits": "Условный жёсткий персонаж и удачная поза в одном ракурсе не подтверждают качество деформаций настоящего героя.",
-    "follow_up": "После жеста взять другую короткую сцену и сравнить читаемость силуэта героя на фоне, глубину окружения, материалы и освещение при движении камеры. Сравнивать обе версии в реальном темпе. Для вывода об общем качестве нужны результаты на разных сценах."
-  },
+  "regression_modules": [
+    "tools.test_finish_film",
+    "tools.test_sound_edit",
+    "tools.test_production_resources",
+    "tools.test_world_preflight",
+    "tools.test_prop_transfer",
+    "tools.test_scene_obstacles",
+    "tools.test_screen_motion",
+    "tools.test_lookdev_surfaces",
+    "tools.test_preview_lights",
+    "tools.test_costume_material_roundtrip",
+    "tools.test_animated_asset_rig",
+    "tools.test_reference_review",
+    "tools.test_mesh_motion_audit",
+    "tools.test_story_review",
+    "tools.test_review_gate",
+    "tools.test_project_workspace",
+    "tools.test_grade_reference_selection"
+  ],
   "cases": [
     {
+      "id": "counter-rhythm",
+      "builder": "examples/engine_proofs/counter_rhythm.py",
+      "arguments": [
+        "--out",
+        "out/quality-regressions/rhythm"
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": false,
+      "checks": [
+        "Use an editable score for the drawing and two distinguishable sound events. Decode the finished MP4 and compare true audio onsets to the actual flashes. Reject shifted audio."
+      ]
+    },
+    {
+      "id": "porcelain-leaf",
+      "builder": "examples/engine_proofs/porcelain_leaf.py",
+      "arguments": [
+        "block",
+        "--out",
+        "out/quality-regressions/porcelain"
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": false,
+      "checks": [
+        "A silent static camera reveals a physical relief in different regions at different times. Flat geometry and fixed light are counterexamples. Compare perceived material with the brief."
+      ]
+    },
+    {
+      "id": "dock-warning",
+      "builder": "examples/engine_proofs/dock_warning.py",
+      "arguments": [
+        "block",
+        "--out",
+        "out/quality-regressions/dock-warning/block"
+      ],
+      "checks": [
+        "Check who is addressed and the interval for the response using the actual pose and production camera.",
+        "Compare the moving load with the worker at the same instant and with the previous standing head.",
+        "Retain the first full 108-frame take and obtain a free reading before the brief is disclosed."
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
+    {
+      "id": "canonical-shop-traffic",
+      "builder": "examples/engine_proofs/shop_crossing.py",
+      "arguments": [
+        "block",
+        "--out",
+        "out/quality-regressions/shop-traffic"
+      ],
+      "checks": [
+        "Resolve unit definitions and the occupied map site, including separately placed entities, named poses, native scale and shared scene coordinates.",
+        "Reject a camera hiding the acting silhouette behind foreground terrain. Compare stop and restart against a stationary feature in the decoded footage.",
+        "Preserve the first complete take and compare the reaction cut with the turn onset, available old pose and previous action. Replay the occupied route on the archived source."
+      ],
+      "requires_game_assets": true,
+      "renders_by_default": false
+    },
+    {
+      "id": "world-import",
+      "builder": "examples/engine_proofs/world_assets.py",
+      "arguments": [
+        "--out",
+        "out/quality-regressions/world"
+      ],
+      "checks": [
+        "Dota world node and shop trigger, native hero and item",
+        "Reject mismatched imported location, a 2D stand-in and changed dependencies"
+      ],
+      "requires_game_assets": true,
+      "renders_by_default": true
+    },
+    {
+      "id": "prop-handoff",
+      "builder": "tools/study_prop_transfer.py",
+      "arguments": [
+        "--out",
+        "out/quality-regressions/transfer"
+      ],
+      "checks": [
+        "Full pose at attach and detach, fixed grip points",
+        "One identifiable object, travel through the opening, front and side views, corrupt binding"
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": true
+    },
+    {
+      "id": "occupied-doorway",
+      "builder": "tools/scene_obstacles_probe.py",
+      "arguments": [
+        "--out",
+        "out/quality-regressions/doorway"
+      ],
+      "checks": [
+        "Body and carried rigid pieces vs door and furniture",
+        "Between-key crossings, containment, grazing and bad receipts"
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": true
+    },
+    {
+      "id": "harbour-materials",
+      "builder": "tools/lookdev_probe.py",
+      "arguments": [
+        "--out",
+        "out/quality-regressions/lookdev"
+      ],
+      "checks": [
+        "Same 48-frame camera, matched native detail",
+        "Coplanar overlap and draw-order sensitivity, colour/linear maps"
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": true
+    },
+    {
+      "id": "departure-overtake",
+      "builder": "examples/engine_proofs/station_sprint.py",
+      "arguments": [
+        "motion",
+        "--out",
+        "out/quality-regressions/departure"
+      ],
+      "checks": [
+        "Compare motion relative to a fixed platform landmark",
+        "Can a new reader see who passes whom?",
+        "For a full film in that output directory, first run examples/engine_proofs/station_review.py plan --out DIR, then station_sprint.py render --out DIR, station_sprint.py motion --out DIR and station_review.py evidence --out DIR",
+        "Keep the blind account separate from rewatching with the prompt; run tools/review_gate.py DIR/project.json --stage screening after recording both"
+      ],
+      "requires_game_assets": false,
+      "renders_by_default": false
+    },
+    {
+      "id": "skinned-costume-contact",
+      "builder": "tools/costume_take.py",
+      "runtime": "Python 3.11, NumPy, Pillow and FFmpeg",
+      "arguments": [
+        "contact",
+        "--models",
+        "_game/models/render",
+        "--out",
+        "out/quality-regressions/skinned-contact"
+      ],
+      "checks": [
+        "Compare two views at 24 fps throughout the pull and release",
+        "Inspect hand, cuff and beard against the actual lapel",
+        "Measure crossings on the moving surfaces and note sampling limits"
+      ],
+      "requires_game_assets": true,
+      "renders_by_default": true
+    },
+    {
+      "id": "cabin-watch",
+      "builder": "tools/costume_take.py",
+      "runtime": "Python 3.11, NumPy, Pillow and FFmpeg",
+      "arguments": [
+        "cabin",
+        "--models",
+        "_game/models/render",
+        "--out",
+        "out/quality-regressions/cabin-watch"
+      ],
+      "checks": [
+        "Inspect the porthole, flag and moving camera without the character",
+        "Compare lit cabin and flat take with identical acting",
+        "Check the silent shot, camera and embedded GLB performance"
+      ],
+      "requires_game_assets": true,
+      "renders_by_default": true
+    },
+    {
       "id": "forest-depth",
-      "observed": "На одной тропе группы деревьев и края переднего плана лучше обозначили глубину. Изменение прозрачности хвои при 384×216 дало слабую разницу; качество других локаций остаётся открытым.",
       "builder": "tools/blender/env_proof.py",
-      "arguments": ["--case", "forest", "--assets", "out/study/engine-proofs/assets", "--out", "out/study/engine-proofs/forest"],
+      "arguments": [
+        "--case",
+        "forest",
+        "--assets",
+        "out/study/engine-proofs/assets",
+        "--out",
+        "out/study/engine-proofs/forest"
+      ],
       "resources": "examples/engine_proofs/env_resources.json",
-      "checks": ["First and last view through the trees", "Read the trail around the bend", "Compare needle alpha on identical geometry, light and camera"],
+      "checks": [
+        "First and last view through the trees",
+        "Read the trail around the bend",
+        "Compare needle alpha on identical geometry, light and camera"
+      ],
       "requires_game_assets": false,
       "renders_by_default": false
     },
     {
       "id": "panel-paint",
-      "observed": "На движущейся камере накладка в одной плоскости с металлом теряла участки полосы. Маска краски в материале удержала полосу на всех 12 кадрах.",
       "builder": "tools/blender/env_proof.py",
-      "arguments": ["--case", "panel", "--assets", "out/study/engine-proofs/assets", "--out", "out/study/engine-proofs/panel"],
-      "checks": ["Compare the same moving camera across 12 EEVEE frames", "Check continuity of the painted strip and grazing highlights"],
+      "arguments": [
+        "--case",
+        "panel",
+        "--assets",
+        "out/study/engine-proofs/assets",
+        "--out",
+        "out/study/engine-proofs/panel"
+      ],
+      "checks": [
+        "Compare the same moving camera across 12 EEVEE frames",
+        "Check continuity of the painted strip and grazing highlights"
+      ],
       "requires_game_assets": false,
       "renders_by_default": false
     },
     {
       "id": "robot-relay",
-      "observed": "Для RobotExpressive подходящий вариант импорта Blender восстановил положение голеней. Коррекция свободной стопы на фазе удара и связь контакта с индикатором улучшили двухсекундное действие. Деформации одежды, бороды и игра в диалоге здесь не проверялись.",
       "builder": "tools/blender/study_acting_proof.py",
-      "arguments": ["--model", "out/study/engine-proofs/assets/RobotExpressive.glb", "--out", "out/study/engine-proofs/acting"],
+      "arguments": [
+        "--model",
+        "out/study/engine-proofs/assets/RobotExpressive.glb",
+        "--out",
+        "out/study/engine-proofs/acting"
+      ],
       "resources": "examples/engine_proofs/acting_resources.json",
-      "checks": ["Compare 48 frames at 24 fps", "Inspect leg and foot attachment under motion", "Gaze, hand contact, button travel and indicator response"],
+      "checks": [
+        "Compare 48 frames at 24 fps",
+        "Inspect leg and foot attachment under motion",
+        "Gaze, hand contact, button travel and indicator response"
+      ],
       "requires_game_assets": false,
       "renders_by_default": false
     },
     {
       "id": "pose-transition",
       "builder": "tools/blender/study_motion_transition.py",
-      "arguments": ["--out", "out/quality-regressions/transition"],
-      "checks": ["injected rotation jump detected", "smooth counterpart passes same thresholds", "quarter frames"],
+      "arguments": [
+        "--out",
+        "out/quality-regressions/transition"
+      ],
+      "checks": [
+        "injected rotation jump detected",
+        "smooth counterpart passes same thresholds",
+        "quarter frames"
+      ],
       "requires_game_assets": false,
       "renders_by_default": false
     },
     {
       "id": "step-contact",
       "builder": "tools/blender/study_step_touch.py",
-      "arguments": ["--out", "out/quality-regressions/step", "--mode", "build"],
-      "checks": ["one step", "palm surface contact and release", "two cameras", "negative contact tests"],
+      "arguments": [
+        "--out",
+        "out/quality-regressions/step",
+        "--mode",
+        "build"
+      ],
+      "checks": [
+        "one step",
+        "palm surface contact and release",
+        "two cameras",
+        "negative contact tests"
+      ],
       "requires_game_assets": false,
       "renders_by_default": false
     },
     {
       "id": "attention",
       "builder": "tools/blender/study_pointing.py",
-      "arguments": ["--out", "out/quality-regressions/attention", "--mode", "block", "--case", "both", "--engine", "eevee"],
-      "checks": ["left/right attention targets", "pointing silhouette and contact", "key frames only"],
+      "arguments": [
+        "--out",
+        "out/quality-regressions/attention",
+        "--mode",
+        "block",
+        "--case",
+        "both",
+        "--engine",
+        "eevee"
+      ],
+      "checks": [
+        "left/right attention targets",
+        "pointing silhouette and contact",
+        "key frames only"
+      ],
       "requires_game_assets": false,
       "renders_by_default": true
     },
     {
       "id": "finished-sequence",
       "builder": "tools/blender/paper_lock.py",
-      "arguments": ["--out", "out/quality-regressions/lock"],
+      "arguments": [
+        "--out",
+        "out/quality-regressions/lock"
+      ],
       "render_command": "python tools/blender/run_render_job.py out/quality-regressions/lock/job.json",
-      "checks": ["three camera shots", "gate and boat timing", "light transition", "audio cues", "MP4/source and resume"],
+      "checks": [
+        "three camera shots",
+        "gate and boat timing",
+        "light transition",
+        "audio cues",
+        "MP4/source and resume"
+      ],
       "requires_game_assets": false,
       "renders_by_default": false
     }
   ],
-  "limits": ["Rigid study figures do not validate Dota skinning.", "Continuous motion and listening still require actual observation.", "Use a new output directory for each run."]
+  "limits": [
+    "Rigid study figures do not validate Dota skinning.",
+    "Continuous motion and listening still require actual observation.",
+    "Use a new output directory for each run."
+  ]
 }

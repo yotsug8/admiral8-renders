@@ -46,19 +46,28 @@ class SceneContractTests(unittest.TestCase):
                 video.mix_audio([segment], .5, Path(tmp) / 'out.wav')
             self.assertFalse((Path(tmp) / 'out.wav').exists())
 
-    def test_game_detection_uses_json_structure(self):
+    def test_private_input_detection_uses_json_structure(self):
         cases = [({'parts': [{'scene': {'items': [{'type': 'model'}]}}]}, True),
                  ({'parts': [{'scene': {'items': [{'type': 'stage'}]}}]}, True),
                  ({'src': 'file:_game\\models\\a.glb'}, True),
                  ({'src': 'game:hero'}, True),
                  ({'voice': 'пример "type": "model" в тексте'}, False),
-                 ({'src': 'file:assets/a.png'}, False)]
+                 ({'src': 'file:assets/a.png'}, False),
+                 ({'src': 'file:assets/teams/absent.png'}, True),
+                 ({'src': 'ability:absent'}, True),
+                 ({'type': 'anim', 'anim': 'absent'}, True)]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'scene.json'
-            for data, expected in cases:
-                for indent in (None, 2):
-                    path.write_text(json.dumps(data, indent=indent, separators=(',', ':') if indent is None else None), encoding='utf-8')
-                    self.assertEqual(check.needs_game(path), expected)
+            game = Path(tmp) / 'export'
+            with patch.object(check, 'REPO', tmp), patch.dict(check.os.environ, {'FV_GAME_DIR': str(game)}):
+                for data, expected in cases:
+                    for indent in (None, 2):
+                        path.write_text(json.dumps(data, indent=indent), encoding='utf-8')
+                        self.assertEqual(bool(check.missing_local_inputs(path)), expected, data)
+                game.mkdir()
+                scene = {'type': 'stage', 'actors': [{'anim': 'walk'}]}
+                path.write_text(json.dumps(scene), encoding='utf-8')
+                self.assertEqual(check.missing_local_inputs(path), [])
 
 
 class BrowserSceneContractTests(unittest.TestCase):

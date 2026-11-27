@@ -96,7 +96,15 @@ async def call_tool(args):
             await session.initialize()
             started = time.perf_counter()
             result = await asyncio.wait_for(session.call_tool(args.tool, values), timeout=args.timeout)
-            report = {'tool': args.tool, 'seconds': time.perf_counter()-started, 'isError': result.isError, 'content': []}
+            # The pinned server reports script failures as text even when the
+            # MCP call itself succeeded. Keep the diagnostics and fail the CLI.
+            script_failure = args.tool == 'execute_blender_code' and any(
+                item.type == 'text' and item.text.startswith(
+                    ('Rejected by safe mode -', 'Error executing code:'))
+                for item in result.content
+            )
+            failed = bool(result.isError or script_failure)
+            report = {'tool': args.tool, 'seconds': time.perf_counter()-started, 'isError': failed, 'content': []}
             for i, item in enumerate(result.content):
                 if item.type == 'image':
                     extension = {'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp'}.get(item.mimeType)
@@ -112,7 +120,7 @@ async def call_tool(args):
                 else:
                     report['content'].append(item.model_dump(mode='json'))
             (output/'response.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-            return 1 if result.isError else 0
+            return 1 if failed else 0
 
 
 def main():

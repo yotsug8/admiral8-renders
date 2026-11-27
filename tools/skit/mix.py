@@ -4,6 +4,7 @@
 #   py -3.11 tools/skit/mix.py <видео> <выход> <scene.json>     GRADE=1 — цветокоррекция по примерам (grade.py)
 # Реплики и их места — из scene.json (voices: {имя: [актёр, сек]}), тексты и громкость — voices.json рядом с ним.
 import json, math, os, re, subprocess, sys
+from pathlib import Path
 import numpy as np
 import imageio_ffmpeg
 from PIL import Image
@@ -15,21 +16,24 @@ if len(sys.argv) < 4:
 TAKE, OUT, SCENE = sys.argv[1:4]
 VO = os.path.dirname(os.path.abspath(SCENE))
 FF = imageio_ffmpeg.get_ffmpeg_exe()
-with open(os.path.join(VO, "voices.json"), encoding="utf-8") as source:
-    V = json.load(source)
-with open(SCENE, encoding="utf-8") as source:
+with open(SCENE, encoding="utf-8-sig") as source:
     _D = json.load(source)
-OFFS = {k: float(v[1]) for k, v in _D["voices"].items()}; DUR = float(_D["dur"])
+OFFS = {k: float(v[1]) for k, v in _D.get("voices", {}).items()}
+V = {}
+if OFFS and os.environ.get("SUBS") == "1":
+    with open(os.path.join(VO, "voices.json"), encoding="utf-8") as source:
+        V = json.load(source)
 from grade import video_timing, transcode
 TIMING = video_timing(TAKE)
 VIDEO_FPS = float(TIMING['fps'])
+DUR = float(_D.get("dur", TIMING['duration']))
 if not math.isfinite(DUR) or DUR <= 0 or abs(DUR - TIMING['duration']) > 1 / VIDEO_FPS + 1e-6:
     raise ValueError('Scene duration differs from video by more than one frame')
 # Scene duration is rounded by some callers; picture cadence is authoritative.
 # Do not use -shortest to hide a mismatch or drop the last picture frames.
 DUR = TIMING['duration']
 from footsteps import plan_footsteps
-FOOTSTEPS = plan_footsteps(_D, os.path.join(REPO, "_game", "sfx"))
+
 
 # ---- субтитры только по запросу; иначе не вычислять слова и не запускать Chromium
 chunks = []
@@ -94,55 +98,74 @@ def overlay(t):
 
 
 # ---- звук: голоса по местам, громкость −14 LUFS
-SR = 48000; mix = np.zeros(int(DUR * SR) + SR, np.float32)
-for name, off in OFFS.items():
-    raw = subprocess.run([FF, "-v", "error", "-i", os.path.join(VO, f"{name}.wav"), "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, np.int16).astype(np.float32) / 32768; i = int(off * SR)
-    mix[i:i + len(a)] += a[:len(mix) - i]
-
-# ---- звуки действий (из игры, _game/sfx; только под смысловое событие): крюк — бросок, попадание, лязг цепи на возврате, стоп.
-# Время — из сцены: бросок — начало эффекта, попадание — остриё дальше всего от Пуджа, возврат — остриё снова у него
-SFX = os.path.join(REPO, "_game", "sfx")
-
-
-def sfx(name, t, gain, length=None):
-    """Звук name в момент t; length — обрезать по длине действия (затухание 0,08 с), чтобы не налезал на реплику."""
-    p = os.path.join(SFX, name)
-    if not os.path.exists(p):
-        print("  звука нет:", name); return
-    raw = subprocess.run([FF, "-v", "error", "-i", p, "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, np.int16).astype(np.float32) / 32768 * gain; i = max(0, int(t * SR))
-    if length:
-        a = a[:int(length * SR)].copy(); k = min(len(a), int(0.08 * SR)); a[len(a) - k:] *= np.linspace(1, 0, k)
-    mix[i:i + len(a)] += a[:max(0, len(mix) - i)]
-
-
-FPS_ = float(_D.get("fps", 30))
-for t0, fxname, at, _z, dur, *rest in _D.get("fx", []):
-    if "meathook" not in fxname or not rest or rest[0] not in _D["actors"] or at[0] not in _D["actors"]:
-        continue
-    tip, who = _D["actors"][rest[0]]["keys"], _D["actors"][at[0]]["keys"]
-    f0, f1 = int(t0 * FPS_), min(len(tip), int((t0 + dur) * FPS_) + 1)
-    dist = [np.hypot(tip[f][0] - who[f][0], tip[f][1] - who[f][1]) for f in range(f0, f1)]
-    hit = f0 + int(np.argmax(dist)); back = next((f for f in range(hit, f1) if dist[f - f0] < dist[0] + 40), f1 - 1)
-    sfx("hook_throw", t0, 0.5, hit / FPS_ - t0 + 0.05); sfx("hook_impact", hit / FPS_, 0.9)
-    sfx("hook_throw", hit / FPS_ + 0.05, 0.35, (back - hit) / FPS_); sfx("hook_retract_stop", back / FPS_, 0.6)   # возврат — лязг, как в игре
-    print(f"  звук крюка: бросок {t0:.2f} с, попадание {hit / FPS_:.2f} с, возврат {back / FPS_:.2f} с")
-for name, at, gain in FOOTSTEPS:
-    sfx(name, at, gain)
-mix = mix[:round(DUR * SR)]
-wav = os.path.join(VO, "mix.wav")
-raw_wav = os.path.join(VO, "mix_raw.wav")             # громкость к −14 LUFS в два прохода (video.loudnorm): без «качания»
-subprocess.run([FF, "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "pcm_f32le", raw_wav], input=mix.tobytes(), check=True)
 sys.path.insert(0, REPO)
-from video import loudnorm
-subprocess.run([FF, "-y", "-v", "error", "-i", raw_wav, "-af", loudnorm(raw_wav), "-ar", str(SR), wav], check=True)
+if "sound_edit" in _D or isinstance(_D.get("story"), dict):
+    from tools.sound_edit import render_sound
+    dialogue = [(name, Path(VO) / f"{name}.wav", offset) for name, offset in OFFS.items()]
+    wav = None
+    silent = _D.get('story', {}).get('audio', {}).get('mode') == 'silent'
+    if dialogue or "sound_edit" in _D or silent:
+        wav = os.path.join(VO, "mix.wav")
+        render_sound(SCENE, wav, frame_count=TIMING['count'], fps=TIMING['fps'], dialogue=dialogue)
+    # With no new sound cue or dialogue, transcode retains an existing track
+    # (or the source film's absence of audio) through its ordinary audio path.
+else:
+    SR = 48000; mix = np.zeros(int(DUR * SR) + SR, np.float32)
+    for name, off in OFFS.items():
+        raw = subprocess.run([FF, "-v", "error", "-i", os.path.join(VO, f"{name}.wav"), "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.int16).astype(np.float32) / 32768; i = int(off * SR)
+        mix[i:i + len(a)] += a[:len(mix) - i]
+
+    # ---- звуки действий (из игры, _game/sfx; только под смысловое событие): крюк — бросок, попадание, лязг цепи на возврате, стоп.
+    # Время — из сцены: бросок — начало эффекта, попадание — остриё дальше всего от Пуджа, возврат — остриё снова у него
+    SFX = os.path.join(REPO, "_game", "sfx")
+
+
+    def sfx(name, t, gain, length=None):
+        """Звук name в момент t; length — обрезать по длине действия (затухание 0,08 с), чтобы не налезал на реплику."""
+        p = os.path.join(SFX, name)
+        if not os.path.exists(p):
+            print("  звука нет:", name); return
+        raw = subprocess.run([FF, "-v", "error", "-i", p, "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.int16).astype(np.float32) / 32768 * gain; i = max(0, int(t * SR))
+        if length:
+            a = a[:int(length * SR)].copy(); k = min(len(a), int(0.08 * SR)); a[len(a) - k:] *= np.linspace(1, 0, k)
+        mix[i:i + len(a)] += a[:max(0, len(mix) - i)]
+
+
+    FPS_ = float(_D.get("fps", 30))
+    for t0, fxname, at, _z, dur, *rest in _D.get("fx", []):
+        if "meathook" not in fxname or not rest or rest[0] not in _D["actors"] or at[0] not in _D["actors"]:
+            continue
+        tip, who = _D["actors"][rest[0]]["keys"], _D["actors"][at[0]]["keys"]
+        f0, f1 = int(t0 * FPS_), min(len(tip), int((t0 + dur) * FPS_) + 1)
+        dist = [np.hypot(tip[f][0] - who[f][0], tip[f][1] - who[f][1]) for f in range(f0, f1)]
+        hit = f0 + int(np.argmax(dist)); back = next((f for f in range(hit, f1) if dist[f - f0] < dist[0] + 40), f1 - 1)
+        sfx("hook_throw", t0, 0.5, hit / FPS_ - t0 + 0.05); sfx("hook_impact", hit / FPS_, 0.9)
+        sfx("hook_throw", hit / FPS_ + 0.05, 0.35, (back - hit) / FPS_); sfx("hook_retract_stop", back / FPS_, 0.6)   # возврат — лязг, как в игре
+        print(f"  звук крюка: бросок {t0:.2f} с, попадание {hit / FPS_:.2f} с, возврат {back / FPS_:.2f} с")
+    for name, at, gain in plan_footsteps(_D, SFX):
+        sfx(name, at, gain)
+    mix = mix[:round(DUR * SR)]
+    wav = os.path.join(VO, "mix.wav")
+    raw_wav = os.path.join(VO, "mix_raw.wav")             # громкость к −14 LUFS в два прохода (video.loudnorm): без «качания»
+    subprocess.run([FF, "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "pcm_f32le", raw_wav], input=mix.tobytes(), check=True)
+    sys.path.insert(0, REPO)
+    from video import loudnorm
+    subprocess.run([FF, "-y", "-v", "error", "-i", raw_wav, "-af", loudnorm(raw_wav), "-ar", str(SR), wav], check=True)
 
 # ---- кадры с субтитрами → mp4 со звуком
 MATCH = None
-if os.environ.get("GRADE"):                        # цветокоррекция по образцу — tools/skit/grade.py (skit.py --all ставит сам)
+selection = os.environ.get('GRADE', '')
+if selection and selection != '0':
     import grade as _g
-    MATCH = _g.Grade(_g.sample(TAKE)); print("цвет:", MATCH.info)
+    chosen = None
+    if selection not in ('1', 'match'):
+        with open(selection, encoding='utf8') as source:
+            chosen = json.load(source)
+    MATCH = _g.Grade(_g.sample(TAKE), target_data=chosen)
+    print("цвет:", MATCH.info)
+
 def picture(frame, seconds):
     img = Image.fromarray(frame)
     if MATCH:

@@ -458,6 +458,9 @@ def mp3_to_pcm(path):
 
 def hero_cutout(key, heroes):
     """Герой в полный рост без фона (PNG с прозрачностью) → путь к файлу."""
+    local = HERE / "assets" / "heroes" / f"{key}.png"
+    if local.is_file() and _image_valid(local):
+        return local
     out = WORK / f"hero_{key}.png"
     def build(out):
         img = fetch_image(f"/apps/dota2/videos/dota_react/heroes/renders/{key}.png")
@@ -478,6 +481,9 @@ def hero_cutout(key, heroes):
 
 
 def item_icon(key, items):
+    local = HERE / "assets" / "items" / f"{key}.png"
+    if local.is_file() and _image_valid(local):
+        return local
     out = WORK / f"item_{key}.png"
     def build(out):
         img = fetch_image(items[key]["img"]) or placeholder(88, 64)

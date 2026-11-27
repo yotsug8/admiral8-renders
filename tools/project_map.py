@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+if __package__:
+    from .workspace_hygiene import LOCAL_AREAS, LOCAL_ASSET_DIRS, directory_link
+else:
+    from workspace_hygiene import LOCAL_AREAS, LOCAL_ASSET_DIRS, directory_link
 
 ROOT = Path(__file__).resolve().parents[1]
 AREAS = {
@@ -13,18 +17,21 @@ AREAS = {
                  'assets/creator/wordmark.png', 'assets/creator/wordmark.provenance.json'],
     'render': ['tools/blender/run_render_job.py', 'tools/blender/render_study_frames.py', 'tools/blender/export_render_job.py',
                'tools/blender/assemble_shots.py', 'tools/render_storage.py', 'tools/media_color.py'],
-    'scene': ['tools/scene_request_3d.py', 'tools/scene_revision.py',
+    'scene': ['tools/production_resources.py', 'tools/scene_request_3d.py', 'tools/scene_revision.py',
               'tools/blender/scene_plan.py', 'tools/blender/contact_metrics.py',
               'tools/blender/motion_metrics.py'],
     'dota': ['tools/dota_engine/project.py', 'tools/dota_engine/hero_parts.py',
              'tools/blender/dota_map.py', 'tools/blender/render_scene.py'],
-    'audio': ['tools/skit/mix.py', 'tools/skit/voices.py', 'tools/skit/character_voice.py',
+    'audio': ['tools/sound_edit.py', 'tools/skit/mix.py', 'tools/skit/voices.py', 'tools/skit/character_voice.py',
               'tools/dialogue_request.py'],
     '2d': ['video.py', 'video.html', 'scene.js', 'scene_resources.js', 'scene_lottie.js'],
     'setup': ['requirements.txt', 'tools/paths.py', 'tools/resource_paths.py', 'tools/quickstart.py',
               'tools/project_workspace.py', 'tools/optional_addons.py'],
     'qa': ['tools/check.py', 'tools/check_pipeline.py', 'tools/reference_review.py',
-           'tools/review_gate.py', 'tools/workspace_hygiene.py', 'examples/quality_regressions.json'],
+           'tools/review_gate.py', 'tools/story_review.py', 'tools/world_preflight.py',
+           'tools/prop_transfer.py', 'tools/scene_obstacles.py', 'tools/screen_motion.py',
+           'tools/lookdev_surfaces.py', 'tools/mesh_motion_audit.py', 'tools/workspace_hygiene.py',
+           'examples/quality_regressions.json'],
 }
 
 
@@ -38,10 +45,13 @@ def tracked_files():
     except (OSError, subprocess.CalledProcessError):
         pass
     # A clean release archive has no .git; do not traverse local production data.
-    excluded = {'out', 'qa', 'cache', '_game', '_fv_work', 'node_modules', '__pycache__'}
+    excluded = {*LOCAL_AREAS, 'node_modules', '__pycache__', 'venv', 'env'}
     files = []
     for folder, directories, names in os.walk(ROOT):
-        directories[:] = [name for name in directories if not name.startswith('.') and name not in excluded]
+        base = Path(folder)
+        omitted = excluded | LOCAL_ASSET_DIRS if base == ROOT / 'assets' else excluded
+        directories[:] = [name for name in directories if not name.startswith('.') and name not in omitted
+                          and not directory_link(base / name)]
         files.extend((Path(folder) / name).relative_to(ROOT).as_posix() for name in names
                      if not name.startswith('.') and not name.endswith(('.pyc', '.log')))
     return sorted(files)
@@ -62,12 +72,11 @@ def describe(path):
             print(f'  {node.lineno}: class {node.name}')
 
 def recovery_state(root):
-    """Read the local work pointer, or the portable trial when no work is present."""
+    """Show the production entry point, local work and optional regression catalog."""
     root = Path(root).resolve()
-    suite = root / 'examples/quality_regressions.json'
-    trial = json.loads(suite.read_text(encoding='utf-8-sig'))['next_trial']
-    state = {'guide': 'PROJECT_GUIDE.md', 'trial_catalog': 'examples/quality_regressions.json',
-             'portable_next_trial': trial, 'active_project': None}
+    state = {'guide': 'PROJECT_GUIDE.md', 'production': {'version': '1.0',
+             'start': 'tools/project_workspace.py', 'workflow': 'PROJECT_GUIDE.md#production-10'},
+             'trial_catalog': 'examples/quality_regressions.json', 'active_project': None}
     if (root / '.git').exists():
         def git(*args):
             return subprocess.check_output(['git', *args], cwd=root).decode('utf-8').rstrip('\r\n')
@@ -101,7 +110,7 @@ def main():
     parser.add_argument('--find', help='Case-insensitive fragment of a tracked path')
     parser.add_argument('--symbols', action='store_true', help='Top-level Python signatures and imports')
     parser.add_argument('--check', action='store_true', help='Fail if an indexed entry is missing')
-    parser.add_argument('--state', action='store_true', help='Show live Git, current work and portable next trial')
+    parser.add_argument('--state', action='store_true', help='Show live Git, production entry point and current work')
     args = parser.parse_args()
     if args.state:
         if args.area or args.find or args.symbols or args.check:

@@ -251,6 +251,18 @@ class StoryReviewTests(unittest.TestCase):
         mask[:,12:15] = False  # scenery actually blocks part of the edge
         self.assertEqual(backdrop_run(mask)['pixels'],23)
 
+    def test_dense_edit_decodes_every_shot_view(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            movie = root / 'cut.mp4'
+            shots = [dict(id=str(i), frames=[3*i, 3*i+3]) for i in range(37)]
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=32x32:rate=30', '-frames:v', '111', str(movie)], check=True)
+            capture = capture_shot_views(root, movie, shots, 'views')
+            entries = json.loads((root / capture['path']).read_text(encoding='utf8'))['shots']
+            self.assertEqual([(s['id'], s['frames']) for s in entries],
+                             [(s['id'], list(range(*s['frames']))) for s in shots])
+
     def test_prompted_recognition_cannot_be_added_to_the_original_blind_account(self):
         path = self.work/'qa'/'unprompted-no-crossing.json'
         reading = json.loads((self.work/'qa/reading.json').read_text(encoding='utf8'))

@@ -71,7 +71,11 @@ def _decoded_strips(video, samples):
     w, h = stream['width'], stream['height']
     scale = min(1, 256 / max(w, h))
     size = (max(1, round(w * scale)), max(1, round(h * scale)))
-    selected = '+'.join(f'eq(n\\,{f})' for _, frames in samples for f in frames)
+    terms = [f'eq(n\\,{f})' for _, frames in samples for f in frames]
+    # FFmpeg bounds expression depth even when the filter is read from a file.
+    while len(terms) > 1:
+        terms = ['(' + '+'.join(terms[i:i+8]) + ')' for i in range(0, len(terms), 8)]
+    selected = terms[0]
     stride = size[0] * size[1] * 3
     # A filter file and streamed thumbnails keep long edits within Windows command
     # length and memory limits. Each cut is sampled in a single decoder pass.

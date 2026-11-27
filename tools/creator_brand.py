@@ -1,9 +1,11 @@
-"""Small creator signature and restrained titles using licensed fonts."""
+"""Prepare the approved creator artwork as a transparent, shot-aware film overlay."""
 import json
+import math
 from itertools import groupby
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = json.loads((ROOT / 'assets/creator/brand.json').read_text(encoding='utf-8'))
@@ -38,22 +40,79 @@ def title(width, height, lines):
     return image.resize((width, height), Image.Resampling.LANCZOS)
 
 
-def signature(width, height):
-    """Black-backed logo layer for screen compositing; opacity is applied by the editor."""
+def sample_indices(count, limit=9):
+    """Stratified over the full edit, independent of worker and cut boundaries."""
+    return [int((i + .5) * count / min(count, limit)) for i in range(min(count, limit))]
+
+
+def signature(width, height, options=True, *, samples=()):
+    """Return one straight-alpha layer for the whole edit, including its final opacity."""
     if width <= 0 or height <= 0:
         raise ValueError('Canvas dimensions must be positive')
-    image = Image.new('RGB', (width, height), 'black')
+    layer = Image.new('RGBA', (width, height))
+    if options is False:
+        return layer
+    if options is True:
+        options = {}
+    if not isinstance(options, dict) or options.keys() - {'center', 'width', 'opacity'}:
+        raise ValueError('signature expects true, false or center, width and opacity settings')
+    style = BRAND['signature'] | options
+    def fraction(v):
+        return type(v) in (int, float) and math.isfinite(v) and 0 < v <= 1
+    if not fraction(style['width']) or not fraction(style['opacity']):
+        raise ValueError('Signature width and opacity must be fractions in (0, 1]')
+    center = style['center']
+    if (not isinstance(center, (list, tuple)) or len(center) != 2 or
+            not all(type(v) in (int, float) and 0 <= v <= 1 for v in center)):
+        raise ValueError('Signature center must contain two normalized coordinates')
     with Image.open(ROOT / BRAND['logo']) as source:
-        logo = source.convert('RGB')
-        target_width = round(min(width, height) * BRAND['signature_width'])
-        logo = logo.resize((target_width, round(target_width * logo.height / logo.width)),
-                           Image.Resampling.LANCZOS)
-    x = round(width * BRAND['signature_position'][0])
-    y = round(height * BRAND['signature_position'][1])
-    if x < 0 or y < 0 or x + logo.width > width or y + logo.height > height:
-        raise ValueError('Logo does not fit this aspect ratio; adjust brand placement or size')
-    image.paste(logo, (x, y))
-    return image
+        rgb = source.convert('RGB')
+        # The approved master is ivory and brass on baked black; remove its matte/padding.
+        mask = rgb.convert('L').point(lambda v: min(255, max(0, (v - 8) * 5)))
+        box = mask.getbbox()
+        art = rgb.crop(box)
+        art.putalpha(mask.crop(box))
+    scale = min(width * style['width'] / art.width, height * .85 / art.height)
+    w, h = max(1, round(art.width * scale)), max(1, round(art.height * scale))
+    art = art.resize((w, h), Image.Resampling.LANCZOS)
+    frames = [np.asarray(im.convert('L').resize((160, 96), Image.Resampling.BOX), dtype=float)
+              for im in samples]
+    candidates = [center]
+    if frames and 'center' not in options:
+        candidates += [(x, y) for y in (.44, .60, .70) for x in (.40, .50, .60)]
+    def bounds(point):
+        x = min(max(0, round(width * point[0] - w / 2)), width - w)
+        y = min(max(0, round(height * point[1] - h / 2)), height - h)
+        return x, y
+    def region(point):
+        x, y = bounds(point)
+        left, top = int(160*x/width), int(96*y/height)
+        return np.stack([f[top:max(top+1, math.ceil(96*(y+h)/height)),
+                           left:max(left+1, math.ceil(160*(x+w)/width))] for f in frames])
+    def score(point):
+        patch = region(point)
+        dx = np.abs(np.diff(patch, axis=2)).sum() / patch.size
+        dy = np.abs(np.diff(patch, axis=1)).sum() / patch.size
+        return dx + dy + .18 * patch.std(axis=0).mean() + 25 * math.dist(point, center)
+    chosen = min(candidates, key=score) if len(candidates) > 1 else center
+    # Keep the original two inks. Lower their value on predominantly bright compositions.
+    light = np.median(region(chosen)) / 255 if frames else .45
+    ink = float(np.interp(light, [.32, .78], [1, .35]))
+    opacity = style['opacity']
+    if frames and 'opacity' not in options:
+        opacity *= float(np.interp(region(chosen).std(), [12, 75], [.87, 1.15]))
+    x, y = bounds(chosen)
+    edge = max(1, round(w / 210))
+    matte = Image.new('L', (w+2*edge, h+2*edge))
+    matte.paste(art.getchannel('A'), (edge, edge))
+    under = Image.new('RGBA', matte.size, (30, 23, 17))
+    under.putalpha(matte.filter(ImageFilter.MaxFilter(2*edge+1)))
+    face = art.convert('RGB').point(lambda v: round(v * ink)).convert('RGBA')
+    face.putalpha(art.getchannel('A'))
+    under.alpha_composite(face, (edge, edge))
+    under.putalpha(under.getchannel('A').point(lambda v: round(v * opacity)))
+    layer.paste(under, (x-edge, y-edge))
+    return layer
 
 
 def main():
@@ -63,14 +122,23 @@ def main():
     parser.add_argument('--width', type=int, required=True)
     parser.add_argument('--height', type=int, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--sample', type=Path, action='append', default=[], help='Representative frame (repeatable)')
+    parser.add_argument('--center', type=float, nargs=2)
+    parser.add_argument('--width-fraction', type=float)
+    parser.add_argument('--opacity', type=float)
     args = parser.parse_args()
-    layer = signature(args.width, args.height)
+    settings = {k: v for k, v in dict(center=args.center, width=args.width_fraction,
+                                       opacity=args.opacity).items() if v is not None}
+    samples = []
+    for path in args.sample:
+        with Image.open(path) as picture:
+            samples.append(picture.convert('RGB'))
+    layer = signature(args.width, args.height, settings, samples=samples)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open('xb') as target:
         layer.save(target, format='PNG')
     print(args.out.resolve())
-    print(f"FFmpeg blend=all_mode={BRAND['signature_blend']}:all_opacity={BRAND['signature_opacity']}")
-    print('This is a black-backed screen layer, not an RGBA overlay. Keep RGB until final video range conversion.')
+    print('Composite as a normal RGBA overlay at 100%. The PNG includes the selected opacity.')
 
 
 if __name__ == '__main__':

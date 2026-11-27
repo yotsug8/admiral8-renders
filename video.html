@@ -38,7 +38,8 @@ html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--
 #progress { position: absolute; left: 60px; width: 880px; top: 168px; height: 8px; display: flex; gap: 10px; }
 .pg { flex: 1; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
 .pg i { display: block; height: 100%; width: 0; background: var(--ink); }
-#wm { position: absolute; left: 62px; top: 190px; font: 600 26px Manrope; color: rgba(244,244,242,.35); }
+#signature { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#signature img { display: block; width: 100%; height: 100%; }
 
 .seg { position: absolute; inset: 0; visibility: hidden; }
 .head { position: absolute; left: 60px; width: 880px; top: 245px; font: 900 84px/1.04 Unbounded; text-transform: uppercase; letter-spacing: -.02em; }
@@ -436,12 +437,12 @@ body.tk #dots { background-image: radial-gradient(ellipse at 50% 30%, rgba(40,90
   <div class="grain"></div>
   <div id="subs"></div>
   <div id="progress"></div>
-  <div id="wm"></div>
   <div id="badge" style="display:none;position:absolute;left:60px;right:140px;top:96px;text-align:center;padding:10px 20px 14px;border-radius:16px;background:#ff4d5e;color:#fff;font:900 40px/1.1 Unbounded;box-shadow:0 8px 0 rgba(2,10,20,.6)"></div>
   <div id="wipe"></div>
   <div id="tflash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
   <div id="tide"><svg class="top" viewBox="0 0 2160 150" preserveAspectRatio="none"></svg><div class="body"></div><svg class="bot" viewBox="0 0 2160 150" preserveAspectRatio="none"></svg></div>
   <div id="ring"><i></i></div>
+  <div id="signature" aria-hidden="true"></div>
 </div>
 <div id="preload" style="display:none"></div>
 <script>
@@ -544,7 +545,14 @@ function accText(el, txt) {
 }
 async function init(data) {
   D = data;
-  if (data.show_header !== false) document.getElementById("wm").textContent = data.watermark;
+  const mark = document.getElementById("signature");
+  mark.replaceChildren();
+  if (data.signature_layer) {
+    const image = new Image();
+    image.alt = "";
+    image.src = data.signature_layer;
+    mark.append(image);
+  }
   if (data.badge) { const b = document.getElementById("badge"); b.textContent = data.badge; b.style.display = "block"; }   // прослушка голосов
   if (data.theme) document.body.classList.add("t" + data.theme);      // вариант оформления выпуска
   if (data.theme === "k") buildSea();

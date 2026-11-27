@@ -11,6 +11,8 @@ Python готовит данные: озвучку (Fish Audio, запасной
 Черновик за минуту (половина размера, 15 кадров/с): FV_DRAFT=1
 """
 import asyncio
+import base64
+from io import BytesIO
 import json
 import math
 import re
@@ -28,6 +30,7 @@ from collections.abc import Mapping
 from functools import cached_property
 from tools.render_storage import atomic_copy, cached_file, file_lock
 from tools.media_color import SRGB_VIDEO_ARGS
+from tools.creator_brand import BRAND, sample_indices, signature
 
 import numpy as np
 from PIL import Image
@@ -41,7 +44,7 @@ FISH_VOICE = os.environ.get("FISH_VOICE", "0036c4fdc4c7442e9a47af59287b7737")
 FISH_MODEL = os.environ.get("FISH_MODEL", "s2.1-pro-free")
 FISH_SPEED = float(os.environ.get("FISH_SPEED", "1.15"))
 FISH_TEMP = float(os.environ.get("FISH_TEMP", "0.85"))     # разброс интонаций (по умолчанию у Fish 0.7)
-WATERMARK = "@admiral8dota"
+WATERMARK = BRAND["handle"]
 SR, FPS = 44100, 30
 PAD = 0.7                     # пауза после факта, сек
 HERE = Path(__file__).resolve().parent
@@ -975,14 +978,9 @@ def _frame_server():
             thread.join()
 
 
-def _render_chunk(args):
-    """Рендер куска кадров [a, b) в отдельном браузере → свой mp4. Возвращает проблемы аудита и QA-кадры."""
+@contextmanager
+def _browser_scene(data, gl, problems):
     from playwright.sync_api import sync_playwright
-    import base64
-    from io import BytesIO
-    data, frames, checks, out_mp4, gl = args
-    draft = bool(os.environ.get("FV_DRAFT"))          # черновик: половина размера и 15 кадров/с — для «то / не то»
-    problems, qa = [], []
     with sync_playwright() as p:
         # WebGL (swiftshader) — только для 3D (model, stage): с ним каждый снимок кадра в 3 раза дольше
         gl_args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if gl else ["--disable-gpu"]
@@ -992,27 +990,56 @@ def _render_chunk(args):
             page.on("pageerror", lambda e: problems.append(f"JS-ошибка: {e}"))
             page.goto((HERE / "video.html").as_uri())
             page.evaluate("d => init(d)", data)
-            cdp = page.context.new_cdp_session(page)
-            with _png_encoder(out_mp4, draft) as pipe:
-                for fi in frames:
-                    t = fi / FPS
-                    page.evaluate("t => seek(t)", t)
-                    # PNG без потерь, быстрый режим кодирования (в ~1,7 раза быстрее обычного скриншота)
-                    shot = {"format": "png", "optimizeForSpeed": True}
-                    if draft:
-                        shot["clip"] = {"x": 0, "y": 0, "width": 1080, "height": 1920, "scale": 0.5}
-                    png = base64.b64decode(cdp.send("Page.captureScreenshot", shot)["data"])
-                    pipe.write(png)
-                    if fi == 0:
-                        (Path(out_mp4).parent / "cover.png").write_bytes(png)         # первый кадр собран — он же обложка
-                    if fi in checks:
-                        problems += [f"{t:.1f}с: {b}" for b in page.evaluate("() => audit()")]
-                        full = Image.open(BytesIO(png)).convert("RGB")
-                        if data.get("qa_dir"):
-                            full.save(os.path.join(data["qa_dir"], f"frame_{fi:06d}_{t:05.2f}.jpg"), quality=90)
-                        qa.append((fi, full.resize((270, 480))))
+            yield page
         finally:
             br.close()
+
+
+def _browser_signature(data, total, gl, options):
+    if options is False:
+        return None
+    samples = []
+    problems = []
+    with _browser_scene(data, gl, problems) as page:
+        cdp = page.context.new_cdp_session(page)
+        for fi in sample_indices(int(total * FPS)):
+            page.evaluate("t => seek(t)", fi / FPS)
+            shot = cdp.send("Page.captureScreenshot", {"format": "png", "clip": {
+                "x": 0, "y": 0, "width": 1080, "height": 1920, "scale": .125}})
+            with Image.open(BytesIO(base64.b64decode(shot["data"]))) as frame:
+                samples.append(frame.convert("RGB"))
+    if problems:
+        raise ValueError("; ".join(problems))
+    buf = BytesIO()
+    signature(1080, 1920, options, samples=samples).save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _render_chunk(args):
+    """Рендер куска кадров в отдельном браузере с общим для всего выпуска знаком."""
+    data, frames, checks, out_mp4, gl = args
+    draft = bool(os.environ.get("FV_DRAFT"))
+    problems, qa = [], []
+    with _browser_scene(data, gl, problems) as page:
+        cdp = page.context.new_cdp_session(page)
+        with _png_encoder(out_mp4, draft) as pipe:
+            for fi in frames:
+                t = fi / FPS
+                page.evaluate("t => seek(t)", t)
+                # PNG без потерь, быстрый режим кодирования (в ~1,7 раза быстрее обычного скриншота)
+                shot = {"format": "png", "optimizeForSpeed": True}
+                if draft:
+                    shot["clip"] = {"x": 0, "y": 0, "width": 1080, "height": 1920, "scale": 0.5}
+                png = base64.b64decode(cdp.send("Page.captureScreenshot", shot)["data"])
+                pipe.write(png)
+                if fi == 0:
+                    (Path(out_mp4).parent / "cover.png").write_bytes(png)         # первый кадр собран — он же обложка
+                if fi in checks:
+                    problems += [f"{t:.1f}с: {b}" for b in page.evaluate("() => audit()")]
+                    full = Image.open(BytesIO(png)).convert("RGB")
+                    if data.get("qa_dir"):
+                        full.save(os.path.join(data["qa_dir"], f"frame_{fi:06d}_{t:05.2f}.jpg"), quality=90)
+                    qa.append((fi, full.resize((270, 480))))
     return problems, qa
 
 
@@ -1077,6 +1104,7 @@ def render_frames(segs, total, video_path, qa_path, theme="", opts=None, *, pict
         workers = max(1, int(os.environ.get("FV_WORKERS", os.cpu_count() or 2)))
         size = math.ceil(len(frames) / workers)
         gl = bool(re.search(r'"type": "(model|stage)"', json.dumps(data["segs"])))
+        data["signature_layer"] = _browser_signature(data, total, gl, (opts or {}).get("signature", True))
         jobs = [(data, frames[k:k + size], checks, work_dir / f"chunk_{j}.mp4", gl) for j, k in enumerate(range(0, len(frames), size))]
         t0 = time.time()
         with ProcessPoolExecutor(len(jobs)) as ex:

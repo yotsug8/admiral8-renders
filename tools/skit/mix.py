@@ -23,7 +23,7 @@ V = {}
 if OFFS and os.environ.get("SUBS") == "1":
     with open(os.path.join(VO, "voices.json"), encoding="utf-8") as source:
         V = json.load(source)
-from grade import video_timing, transcode
+from grade import sample, video_timing, transcode
 TIMING = video_timing(TAKE)
 VIDEO_FPS = float(TIMING['fps'])
 DUR = float(_D.get("dur", TIMING['duration']))
@@ -166,6 +166,15 @@ if selection and selection != '0':
     MATCH = _g.Grade(_g.sample(TAKE), target_data=chosen)
     print("цвет:", MATCH.info)
 
+from tools.creator_brand import signature
+
+options = _D.get('finish', {}).get('signature', _D.get('signature', True))
+mark = None
+if options is not False:
+    w, h = TIMING['size']
+    thumbs = sample(TAKE, 160, 96, min(VIDEO_FPS, 9 / DUR))
+    mark = signature(w, h, options, samples=(Image.fromarray(MATCH(f) if MATCH else f) for f in thumbs))
+
 def picture(frame, seconds):
     img = Image.fromarray(frame)
     if MATCH:
@@ -173,6 +182,8 @@ def picture(frame, seconds):
     ov = overlay(seconds)
     if ov is not None:
         img.paste(ov, (0, 1400), ov)
+    if mark is not None:
+        img = Image.alpha_composite(img.convert('RGBA'), mark).convert('RGB')
     return np.asarray(img)
 
 

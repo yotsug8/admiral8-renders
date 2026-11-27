@@ -11,13 +11,13 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from PIL import Image, ImageChops
+from PIL import Image
 
 from costume_contact_pose import CostumeContact
 from costume_gltf import write_scene
 from costume_preview_raster import render_frame
 from costume_shot_stage import cabin_geometry, camera_for_shot
-from creator_brand import BRAND, signature, title
+from creator_brand import signature, title
 from media_color import SRGB_VIDEO_ARGS
 
 FPS = 24
@@ -88,7 +88,6 @@ def acting_time(fraction):
 
 def cabin(shot, out):
     size = (640, 360)
-    mark = signature(*size)
     nframes = 60
     phases = np.linspace(0, 1, nframes)
     cameras = [camera_for_shot(t) for t in phases]
@@ -97,6 +96,7 @@ def cabin(shot, out):
         probe.paste(render_frame(cabin_geometry(phases[index]), *cameras[index],
                                  size=(384, 216)), (i*384, 0))
     probe.save(out/'environment.png')
+    mark = signature(*size, samples=[probe.crop((i*384, 0, (i+1)*384, 216)) for i in range(3)])
     rows = []
     with TemporaryDirectory(dir=out) as folder:
         final = Path(folder)/'take'
@@ -107,7 +107,7 @@ def cabin(shot, out):
             take = shot.frame(acting_time(t), look_to_port=True)
             stage = cabin_geometry(t)
             image = picture(take, camera, size, stage=stage, antialias=1.3)
-            signed = Image.blend(image, ImageChops.screen(image, mark), BRAND['signature_opacity'])
+            signed = Image.alpha_composite(image.convert('RGBA'), mark).convert('RGB')
             signed.save(final/f'{i:03d}.png')
             thumb = (384, 216)
             flat = picture(take, camera, thumb, lighting='flat')

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "display_name": "AdmiraL 8",
   "handle": "@admiral8dota",
   "title_font": "manrope",
@@ -30,12 +30,10 @@
       255
     ]
   },
-  "signature_opacity": 0.38,
   "logo": "assets/creator/wordmark.png",
-  "signature_width": 0.25,
-  "signature_blend": "screen",
-  "signature_position": [
-    0.035,
-    0.88
-  ]
+  "signature": {
+    "width": 0.35,
+    "opacity": 0.09,
+    "center": [0.5, 0.6]
+  }
 }

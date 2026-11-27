@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 from tools.blender.export_render_job import AUDIO_RATE, digest, mux_wav, read_wav, shot_origin
-from tools.creator_brand import BRAND, signature
+from tools.creator_brand import sample_indices, signature
 from tools.media_color import SRGB_VIDEO_ARGS
 from tools.render_storage import file_lock, atomic_copy
 from tools.skit.grade import video_timing
@@ -56,6 +56,24 @@ def picture_fingerprint(sequences, size):
     return fingerprint.hexdigest()
 
 
+def _signature_samples(executable, sequences, frames, grade, folder):
+    selected = sample_indices(frames)
+    offset = 0
+    for pattern, first, count in sequences:
+        for i in selected:
+            if offset <= i < offset + count:
+                with Image.open(pattern.with_name(pattern.name % (first + i - offset))) as source:
+                    image = source.convert('RGB').resize((160, 96), Image.Resampling.BOX)
+                if grade != 'null':
+                    look = grade.replace('between(n,', f'between({i},')
+                    raw = subprocess.check_output([executable, '-v', 'error', '-f', 'rawvideo',
+                        '-pix_fmt', 'rgb24', '-s', '160x96', '-i', '-', '-vf', look,
+                        '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], input=image.tobytes(), cwd=folder)
+                    image = Image.frombytes('RGB', image.size, raw)
+                yield image
+        offset += count
+
+
 def encode_picture(executable, sequences, fps, size, frames, grade, brand, folder, *, compare=None):
     cmd = [executable, '-nostdin', '-v', 'error', '-xerror', '-filter_complex_threads', '2']
     graph = []
@@ -66,19 +84,16 @@ def encode_picture(executable, sequences, fps, size, frames, grade, brand, folde
     layers = ''.join(f'[s{i}]' for i in range(len(sequences)))
     graph.append(f'{layers}concat=n={len(sequences)}:v=1:a=0,{grade}[graded]')
     source = 'graded'
-    if brand:
-        signature(*size).save(folder / 'signature.png')
+    if brand is not False:
+        samples = _signature_samples(executable, sequences, frames, grade, folder)
+        signature(*size, brand, samples=samples).save(folder / 'signature.png')
         cmd += ['-i', 'signature.png']
-        # Screen blending on 16-bit planes can overflow intermediate products
-        # in FFmpeg. Keep the LUT at 16 bits and compose in 10-bit display RGB.
-        graph.append('[graded]format=gbrp10le[display]')
-        graph.append(f'[{len(sequences)}:v]format=gbrp10le[logo]')
-        graph.append(f'[display][logo]blend=all_mode=screen:all_opacity={BRAND["signature_opacity"]}[signed]')
+        graph.append(f'[graded][{len(sequences)}:v]overlay=format=gbrp:alpha=straight[signed]')
         source = 'signed'
     graph.append(f'[{source}]{SRGB_VIDEO_ARGS[1]},format=yuv420p[picture]')
     if compare is not None:
         # Compare all graded and composited source frames to a separately decoded master.
-        movie_index = len(sequences) + int(bool(brand))
+        movie_index = len(sequences) + int(brand is not False)
         cmd += ['-i', str(compare)]
         graph += [f'[picture]settb=1/{fps},setpts=N[ref]',
                   f'[{movie_index}:v]settb=1/{fps},setpts=N[delivered]',
@@ -159,8 +174,8 @@ def finish_film(project, *, picture=None, output=None, source_wav=None):
             raise ValueError('Sound selection conflicts with the silent brief')
     wav = (root / wav).resolve(strict=True) if wav else None
     logo = plan.get('signature', True)
-    if type(logo) is not bool:
-        raise ValueError('finish.signature must be true or false')
+    if not isinstance(logo, (bool, dict)):
+        raise ValueError('finish.signature expects a boolean or composition settings')
     ff = os.environ.get('FFMPEG') or shutil.which('ffmpeg')
     if not ff:
         raise ValueError('FFmpeg is required for mastering')

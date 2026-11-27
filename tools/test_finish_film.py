@@ -9,12 +9,33 @@ import numpy as np
 from PIL import Image
 
 from tools.blender.export_render_job import digest
+from tools.creator_brand import signature
 from tools.finish_film import encode_picture, finish_film, picture_sources
 from tools.skit.grade import video_timing
 
 
 class MasterEditTests(unittest.TestCase):
-    def test_screen_signature_preserves_decoded_gradient_outside_logo(self):
+    def test_subtle_signature_is_visible_on_light_and_dark_at_three_aspect_ratios(self):
+        for size in [(1080, 1920), (1920, 1080), (720, 720)]:
+            frames = [Image.new('RGB', size, shade) for shade in ('white', 'black')]
+            mark = signature(*size, samples=frames)
+            x, y, right, bottom = mark.getchannel('A').getbbox()
+            self.assertAlmostEqual((right-x)/size[0], .35, delta=.015)
+            self.assertAlmostEqual((right+x)/(2*size[0]), .5, delta=.01)
+            self.assertAlmostEqual((bottom+y)/(2*size[1]), .6, delta=.01)
+            self.assertLessEqual(mark.getchannel('A').getextrema()[1], 31)
+            for frame in frames:
+                crop = (x, y, right, bottom)
+                result = Image.alpha_composite(frame.convert('RGBA'), mark).convert('L')
+                delta = np.abs(np.asarray(result.crop(crop), dtype=int) -
+                               np.asarray(frame.convert('L').crop(crop), dtype=int))
+                self.assertGreater(np.mean(delta > 5), .25)
+        mark = signature(720, 720, {'center':[.42, .65], 'width':.39, 'opacity':.06})
+        box = mark.getchannel('A').getbbox()
+        self.assertAlmostEqual((box[1]+box[3])/1440, .65, delta=.01)
+        self.assertEqual(mark.getchannel('A').getextrema()[1], round(255*.06))
+
+    def test_signature_preserves_decoded_gradient_outside_logo(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             x = np.linspace(0, 255, 192, dtype='uint8')

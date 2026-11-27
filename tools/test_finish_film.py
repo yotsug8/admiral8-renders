@@ -20,10 +20,10 @@ class MasterEditTests(unittest.TestCase):
             frames = [Image.new('RGB', size, shade) for shade in ('white', 'black')]
             mark = signature(*size, samples=frames)
             x, y, right, bottom = mark.getchannel('A').getbbox()
-            self.assertAlmostEqual((right-x)/size[0], .35, delta=.015)
+            self.assertAlmostEqual((right-x)/size[0], .42, delta=.015)
             self.assertAlmostEqual((right+x)/(2*size[0]), .5, delta=.01)
-            self.assertAlmostEqual((bottom+y)/(2*size[1]), .6, delta=.01)
-            self.assertLessEqual(mark.getchannel('A').getextrema()[1], 31)
+            self.assertAlmostEqual((bottom+y)/(2*size[1]), .54, delta=.01)
+            self.assertEqual(mark.getchannel('A').getextrema()[1], 64)
             for frame in frames:
                 crop = (x, y, right, bottom)
                 result = Image.alpha_composite(frame.convert('RGBA'), mark).convert('L')

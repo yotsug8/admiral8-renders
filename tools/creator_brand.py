@@ -79,7 +79,7 @@ def signature(width, height, options=True, *, samples=()):
               for im in samples]
     candidates = [center]
     if frames and 'center' not in options:
-        candidates += [(x, y) for y in (.44, .60, .70) for x in (.40, .50, .60)]
+        candidates += [(x, y) for y in (.46, .54, .61) for x in (.43, .50, .57)]
     def bounds(point):
         x = min(max(0, round(width * point[0] - w / 2)), width - w)
         y = min(max(0, round(height * point[1] - h / 2)), height - h)
@@ -95,22 +95,30 @@ def signature(width, height, options=True, *, samples=()):
         dy = np.abs(np.diff(patch, axis=1)).sum() / patch.size
         return dx + dy + .18 * patch.std(axis=0).mean() + 25 * math.dist(point, center)
     chosen = min(candidates, key=score) if len(candidates) > 1 else center
-    # Keep the original two inks. Lower their value on predominantly bright compositions.
-    light = np.median(region(chosen)) / 255 if frames else .45
-    ink = float(np.interp(light, [.32, .78], [1, .35]))
     opacity = style['opacity']
-    if frames and 'opacity' not in options:
-        opacity *= float(np.interp(region(chosen).std(), [12, 75], [.87, 1.15]))
     x, y = bounds(chosen)
-    edge = max(1, round(w / 210))
+    # A contrasting edge protects the lettering across cuts where the background reverses.
+    patch = region(chosen) if frames else np.zeros((1, 1, 1))
+    mixed = np.mean(np.ptp(patch, axis=0)) > 65
+    edge = max(1, round(w / (100 if mixed else 210)))
     matte = Image.new('L', (w+2*edge, h+2*edge))
     matte.paste(art.getchannel('A'), (edge, edge))
-    under = Image.new('RGBA', matte.size, (30, 23, 17))
-    under.putalpha(matte.filter(ImageFilter.MaxFilter(2*edge+1)))
-    face = art.convert('RGB').point(lambda v: round(v * ink)).convert('RGBA')
-    face.putalpha(art.getchannel('A'))
-    under.alpha_composite(face, (edge, edge))
-    under.putalpha(under.getchannel('A').point(lambda v: round(v * opacity)))
+    # Smooth local luminance over the edit once. Both inks and placement then stay fixed.
+    light = Image.fromarray(np.median(patch, axis=0).astype('uint8')).resize(matte.size, Image.Resampling.BILINEAR)
+    light = np.asarray(light.filter(ImageFilter.GaussianBlur(max(2, w*.043))), dtype=float)
+    t = np.clip((light-105)/47, 0, 1)
+    t = (t*t*(3-2*t))[...,None]
+    rgb = Image.new('RGB', matte.size)
+    rgb.paste(art.convert('RGB'), (edge,edge))
+    rgb = np.asarray(rgb, dtype=float)
+    brass = np.clip((rgb[:,:,0]-rgb[:,:,2]-15)/65, 0, 1)[...,None]
+    pale = np.array((248,242,225)) + brass*np.array((7,-43,-137))
+    deep = np.array((16,23,33)) + brass*np.array((60,16,-29))
+    face = pale + (deep-pale)*t
+    rim = np.array((16,20,25)) + t*np.array((230,218,191))
+    core = np.asarray(matte, dtype=float)[...,None]/255
+    under = Image.fromarray(np.uint8(np.clip(rim+(face-rim)*core,0,255))).convert('RGBA')
+    under.putalpha(matte.filter(ImageFilter.MaxFilter(2*edge+1)).point(lambda v: round(v*opacity)))
     layer.paste(under, (x-edge, y-edge))
     return layer
 

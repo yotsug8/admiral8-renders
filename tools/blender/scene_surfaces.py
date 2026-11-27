@@ -160,6 +160,24 @@ def anchor(surface, index):
     return points[index]
 
 
+def plane_step(a, b, face, target_face):
+    """Mismatch perpendicular to the reference face, including tilted assemblies."""
+    def corners(surface, index):
+        surface.load()
+        if type(index) is not int or not 0 <= index < len(surface.faces):
+            raise ValueError(f'Invalid evaluated face {index!r} on {surface.obj.name}')
+        return [surface.points[i] for i in surface.faces[index]]
+    points = corners(a, face)
+    other = corners(b, target_face)
+    normal = (points[1]-points[0]).cross(points[2]-points[0])
+    if normal.length < 1e-12:
+        raise ValueError('A flush joint requires a nondegenerate planar reference face')
+    normal.normalize()
+    point = max(other, key=lambda p: abs(normal.dot(p-points[0])))
+    gap = normal.dot(point-points[0])
+    return abs(gap), point, point-gap*normal
+
+
 def rest_offset(owner, support, surface):
     """Smallest vertical translation to seat a rigid assembly on the specified top surface."""
     parts=[surface(o).load() for o in [owner,*owner.children_recursive]
@@ -233,7 +251,7 @@ def inspect_frames(scene, rules, start, stop, step, override, sync):
             row.update(peak=value,frame=t,**extra)
     for spec in rules:
         kind=spec.get('kind')
-        if kind not in ('support','joint','plant','backdrop','rest','socket','clearance'):
+        if kind not in ('support','joint','plant','backdrop','rest','socket','clearance','flush'):
             raise ValueError(f'Unknown physical relation {kind!r}')
         if not start<=spec['frames'][0]<spec['frames'][1]<=stop:
             raise ValueError('Physical relation must have a nonempty half-open interval in this shot')
@@ -418,6 +436,13 @@ def inspect_frames(scene, rules, start, stop, step, override, sync):
                     finding(kind,[spec['a'],str(idx)],t,best*scale,nearest=nearest,world=list(p),camera=cam.name)
                 continue
             b=surf(scene.objects[spec['b']])
+            if kind == 'flush':
+                gap, p, q = plane_step(a, b, spec['face'], spec['target_face'])
+                if gap*scale > spec.get('tolerance_m', .001):
+                    uv = world_to_camera_view(scene, cam, p)
+                    finding(kind,[spec['a'],spec['b'],str(idx)],t,gap*scale,world=list(p),target=list(q),
+                            camera=cam.name,screen=[uv.x,1-uv.y])
+                continue
             if kind=='clearance':
                 if not a.overlaps(b): continue
                 tol=spec.get('tolerance_m',.008)/scale
@@ -483,6 +508,97 @@ def external_dependencies():
     return result
 
 
+def triangle_anchor(obj, graph, matrix, point):
+    """Bind a hit to an evaluated triangle of this occurrence, in local coordinates."""
+    mesh_obj = obj.evaluated_get(graph)
+    if obj.type != 'MESH' or matrix != mesh_obj.matrix_world:
+        return None
+    local = matrix.inverted_safe() @ point
+    ok, _, _, face = mesh_obj.closest_point_on_mesh(local)
+    if not ok or not 0 <= face < len(mesh_obj.data.polygons):
+        return None
+    indices = list(mesh_obj.data.polygons[face].vertices)
+    for ids in zip([indices[0]] * len(indices), indices[1:], indices[2:]):
+        tri = [mesh_obj.data.vertices[i].co.copy() for i in ids]
+        if (tri[1]-tri[0]).cross(tri[2]-tri[0]).length < 1e-12:
+            continue
+        if (closest_point_on_tri(local, *tri)-local).length < 1e-4:
+            return dict(indices=ids, triangle=tri, local=local)
+
+
+def receiver_tracks(scene, rules, start, stop, override):
+    """Follow exposed receiver points and record the geometric light blocker at each frame."""
+    tracks = []
+    with render_surfaces(scene) as sync:
+        for rule in rules:
+            receiver = scene.objects[rule['surface']]
+            light = scene.objects[rule['light']]
+            if receiver.type != 'MESH' or light.type != 'LIGHT' or light.data.type != 'SUN':
+                raise ValueError('Shadow check requires a mesh receiver and a directional light')
+            region = rule.get('region', [0, 0, 1, 1])
+            a, b = rule['frames']
+            if not start <= a < b <= stop or not (0 <= region[0] < region[2] <= 1 and 0 <= region[1] < region[3] <= 1):
+                raise ValueError('Invalid shadow receiver interval or camera region')
+            active = []
+            camera_name = None
+            for f in range(a, b):
+                scene.frame_set(f)
+                sync()
+                graph = bpy.context.evaluated_depsgraph_get()
+                cam = (override or scene.camera).evaluated_get(graph)
+                if camera_name != cam.name or (f-a) % 16 == 0:
+                    active = []
+                    camera_name = cam.name
+                    for obj, matrix, _, p, _ in rays(scene, cam, graph, region, cam.data.clip_start, cam.data.clip_end, 36, 48):
+                        if obj != receiver:
+                            continue
+                        bind = triangle_anchor(obj, graph, matrix, p)
+                        if bind:
+                            track = dict(surface=obj.name, camera=cam.name, light=light.name, samples=[])
+                            active.append((bind, track))
+                            tracks.append(track)
+                obj = receiver.evaluated_get(graph)
+                toward = light.evaluated_get(graph).matrix_world.to_quaternion() @ Vector((0, 0, 1))
+                for bind, track in active:
+                    ids = bind['indices']
+                    if max(ids) >= len(obj.data.vertices):
+                        continue
+                    p = obj.matrix_world @ barycentric_transform(bind['local'], *bind['triangle'],
+                                            *(obj.data.vertices[i].co for i in ids))
+                    uv = world_to_camera_view(scene, cam, p)
+                    x, y = float(uv.x), float(1-uv.y)
+                    if uv.z <= 0 or not region[0] < x < region[2] or not region[1] < y < region[3]:
+                        continue
+                    hit = next(rays(scene, cam, graph, (x,y,x,y), cam.data.clip_start, cam.data.clip_end,1,1), None)
+                    if not hit or hit[0] != receiver or (hit[3]-p).length * scene.unit_settings.scale_length > .003:
+                        continue
+                    shadow = scene.ray_cast(graph, p+toward*(.001/scene.unit_settings.scale_length), toward)
+                    blocker = shadow[4].name if shadow[0] else None
+                    track['samples'].append([f, round(x,7), round(y,7), blocker])
+    return [t for t in tracks if len(t['samples']) >= 3]
+
+
+def overlapping_receivers(scene, data):
+    """Prioritize intersecting thin layers sharing a material under the key sun."""
+    suns = [o for o in scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN'
+            and o.data.use_shadow and not o.hide_render and o.data.energy > 0]
+    if not suns:
+        return []
+    light = max(suns, key=lambda o: o.data.energy)
+    surfaces = set()
+    for finding in data['findings']:
+        if finding['kind'] not in ('penetration', 'coplanar_faces'):
+            continue
+        pair = [scene.objects.get(name) for name in finding['subjects']]
+        if not all(o and o.type == 'MESH' for o in pair):
+            continue
+        if not set(pair[0].data.materials).intersection(pair[1].data.materials) - {None}:
+            continue
+        if all(min(o.dimensions) < .04*sorted(o.dimensions)[1] for o in pair):
+            surfaces.update(o.name for o in pair)
+    return [dict(surface=name, light=light.name, frames=data['frames']) for name in sorted(surfaces)]
+
+
 def projected_tracks(scene, candidates, override):
     """Reproject the same evaluated triangle into both neighbours; discard occluded samples."""
     tracks=[]
@@ -502,18 +618,8 @@ def projected_tracks(scene, candidates, override):
                 for obj,matrix,_,p,_ in rays(scene,cam,dg,event['region'],cam.data.clip_start,cam.data.clip_end,8,8):
                     uv=world_to_camera_view(scene,cam,p)
                     sample=dict(obj=obj.name,p=p.copy(),uv={f:[uv.x,1-uv.y]})
-                    if obj.type=='MESH' and obj.name in scene.objects and matrix==obj.evaluated_get(dg).matrix_world:
-                        mesh=obj.evaluated_get(dg).data
-                        local=matrix.inverted_safe()@p
-                        ok,_,_,face=obj.evaluated_get(dg).closest_point_on_mesh(local)
-                        if ok and 0<=face<len(mesh.polygons):
-                            verts=list(mesh.polygons[face].vertices)
-                            for a,b,c in zip([verts[0]]*len(verts),verts[1:],verts[2:]):
-                                tri=[mesh.vertices[i].co.copy() for i in (a,b,c)]
-                                if (tri[1]-tri[0]).cross(tri[2]-tri[0]).length<1e-12: continue
-                                if (closest_point_on_tri(local,*tri)-local).length<1e-5:
-                                    sample.update(indices=(a,b,c),triangle=tri,local=local)
-                                    break
+                    if obj.name in scene.objects:
+                        sample.update(triangle_anchor(obj,dg,matrix,p) or {})
                     pending.append(sample)
                 for neighbour in (f-1,f+1):
                     scene.frame_set(neighbour)
@@ -626,6 +732,11 @@ if __name__=='__main__':
         data=repair_copy(s,rules.get('relations',[]),opts.repair_copy)
     else:
         data=inspect(s,rules.get('relations',[]),first,end,opts.step,s.objects[opts.camera] if opts.camera else None)
+        receivers = list(rules.get('receivers', []))
+        receivers += [r for r in overlapping_receivers(s, data) if not any(
+            (r['surface'],r['light'],r['frames']) == (v['surface'],v['light'],v['frames']) for v in receivers)]
+        data['receiver_tracks'] = receiver_tracks(s, receivers, first, end, s.objects[opts.camera] if opts.camera else None)
+        data['receivers'] = receivers
     data['dependencies']=external_dependencies()
     if dependencies!=data['dependencies']: raise ValueError('An external asset changed during evaluation')
     opts.output.write_text(json.dumps(data,ensure_ascii=False),encoding='utf-8')

@@ -16,6 +16,41 @@ from tools.blender.export_render_job import digest,record_origin,shot_origin
 
 
 class PixelTests(unittest.TestCase):
+    def test_custom_script_and_nested_stage_cannot_be_treated_as_flat_video(self):
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            project=root/'project.json'
+            project.write_text('{}')
+            script=root/'shot.py'
+            script.write_text('from bpy import context')
+            review=dict(artifacts=[dict(role='source',path=script.name,sha256=digest(script)),
+                                   dict(role='video',path='movie.mp4')])
+            with self.assertRaisesRegex(ValueError,'missing from the source manifest'):
+                project_checks(project, review)
+            script.write_text('print("build")')
+            review['artifacts'][0]['sha256']=digest(script)
+            nested=root/'work'/'stages'/'latest'
+            nested.mkdir(parents=True)
+            (nested/'shot.blend').touch()
+            with self.assertRaisesRegex(ValueError,'missing from the source manifest'):
+                project_checks(project, review)
+            from tools.finish_film import finish_film
+            project.write_text(json.dumps(dict(finish={}, story={}, review=dict(preview=review))))
+            with self.assertRaisesRegex(ValueError,'missing from the source manifest'):
+                finish_film(project)
+            from tools.blender.run_render_job import run_revision
+            base=root/'base.mp4'
+            base.write_bytes(b'private edit')
+            (root/'insert.mp4').write_bytes(b'insert')
+            revision=root/'revision.json'
+            revision.write_text(json.dumps(dict(schema_version=1,request='edit',base=base.name,
+                base_sha256=digest(base),insert='insert.mp4',replace_at=0,out='revised.mp4')))
+            with patch('tools.blender.assemble_shots.replace_frames') as assemble:
+                with self.assertRaisesRegex(ValueError,'missing from the source manifest'):
+                    run_revision(revision)
+                assemble.assert_not_called()
+            self.assertFalse((root/'revised.mp4').exists())
+
     def test_planned_hand_contact_requires_its_own_in_shot_geometry(self):
         beats = [dict(id='catch', interaction='prop_transfer', frames=[20, 28])]
         contact = dict(kind='plant', beat='catch', frames=[106, 107])
@@ -91,6 +126,17 @@ floor=box('Support',(0,0,-.05),(8,8,.1))
 loose=box('Load',(0,0,.32),(.4,.4,.4))
 box('Socket',(1.5,0,.5),(.2,.2,.2))
 box('Tip',(1.52,0,.5),(.2,.2,.2))
+from scene_surfaces import plane_step, Surface
+dg=bpy.context.evaluated_depsgraph_get()
+box_a=bpy.data.objects['Socket'];box_b=bpy.data.objects['Tip']
+top=next(p.index for p in box_a.data.polygons if p.normal.z>.9)
+def seam():
+    bpy.context.view_layer.update()
+    return plane_step(Surface(box_a,dg),Surface(box_b,dg),top,top)[0]
+assert seam()<.00001
+box_b.location.z+=.012
+assert abs(seam()-.012)<.00001
+box_b.location.z-=.012
 w=box('Moving skin',(-2,0,.32),(.2,.2,.2))
 w.shape_key_add(name='Basis')
 k=w.shape_key_add(name='Reach')
@@ -147,6 +193,13 @@ s.frame_set(1);bpy.ops.wm.save_as_mainfile(filepath=args[0])
             for e in events: e['samples']=[s for s in e['samples'] if 1<s[0]<6]
             confirmed=check_tracked_pixels(fixed,pulse,events,g,0,None,r)
             self.assertTrue(any(f['kind']=='surface_pulse' for f in confirmed))
+            from tools.scene_preflight import receiver_pulses
+            def sample_tracks(blocker):
+                return [dict(surface='Plane',camera='Camera',light='Sun',samples=[
+                    [f,x,.7,blocker(f)] for f in range(1,11)]) for x in (.45,.49)]
+            self.assertTrue(receiver_pulses(sample_tracks(lambda f:None),pulse,1,0,None,{}))
+            self.assertFalse(receiver_pulses(sample_tracks(lambda f:'Moving shade' if f%2 else None),
+                                            pulse,1,0,None,{}))
             project=r/'project.json'
             project.write_text(json.dumps({'story':{'frames':6},'scene_checks':[{'scene':'scenes/stage.blend','rules':rules.name}]}))
             review={'artifacts':[dict(role='source',path='scenes/stage.blend',sha256=original),
@@ -165,11 +218,16 @@ s.frame_set(1);bpy.ops.wm.save_as_mainfile(filepath=args[0])
             job=r/'job.json'
             job.write_text(json.dumps(dict(schema_version=1,scene='scenes/stage.blend',out='output',
                                            frames=[1,7],fps=24,size=[64,64])))
+            # Recover the real findings even if a prior report was accidentally emptied.
+            cached=next((r/'qa/preflight').glob('*.json'))
+            previous=json.loads(cached.read_text(encoding='utf8'))
+            cached.write_text(json.dumps(dict(previous,findings=[],unresolved=[])),encoding='utf8')
             from tools.blender.run_render_job import run_job
             with patch('tools.blender.run_render_job.render_job') as expensive:
                 with self.assertRaisesRegex(ValueError,'Rigid fit saved'):
                     run_job(job)
                 expensive.assert_not_called()
+            self.assertTrue(json.loads(cached.read_text(encoding='utf8'))['findings'])
             # A genuinely clear physical stage can progress with the intentionally bare background.
             clear=r/'scenes/clear.blend'
             code="import bpy; bpy.data.objects.remove(bpy.data.objects['Moving skin'],do_unlink=True); "

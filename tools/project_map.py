@@ -101,6 +101,13 @@ def recovery_state(root):
         data = json.loads(project.read_text(encoding='utf-8-sig'))
         state['active_project'] = {'file': project.relative_to(root).as_posix(), 'id': data['id'],
                                    'status': data['status'], 'next_step': data['next_step']}
+        if data['status']=='ready_for_user_review':
+            if not __package__:
+                sys.path.insert(0,str(ROOT))
+            from tools.review_gate import validate
+            errors = validate(project, stage='final', require_contract=True)
+            if errors:
+                state['active_project'].update(status='review_blocked',next_step=errors[0])
     return state
 
 

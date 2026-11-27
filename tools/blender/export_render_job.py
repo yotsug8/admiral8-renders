@@ -12,10 +12,11 @@ import sys
 from tempfile import TemporaryDirectory
 import wave
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from render_storage import atomic_copy, file_lock
-from media_color import SRGB_VIDEO_ARGS
-from skit.grade import FF, video_timing
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.render_storage import atomic_copy, file_lock
+from tools.media_color import SRGB_VIDEO_ARGS
+from tools.skit.grade import FF, video_timing
 
 AUDIO_RATE = 48_000
 

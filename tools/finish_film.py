@@ -56,7 +56,7 @@ def picture_fingerprint(sequences, size):
     return fingerprint.hexdigest()
 
 
-def encode_picture(executable, sequences, fps, size, frames, grade, brand, folder):
+def encode_picture(executable, sequences, fps, size, frames, grade, brand, folder, *, compare=None):
     cmd = [executable, '-nostdin', '-v', 'error', '-xerror', '-filter_complex_threads', '2']
     graph = []
     for i, (pattern, first, count) in enumerate(sequences):
@@ -76,6 +76,20 @@ def encode_picture(executable, sequences, fps, size, frames, grade, brand, folde
         graph.append(f'[display][logo]blend=all_mode=screen:all_opacity={BRAND["signature_opacity"]}[signed]')
         source = 'signed'
     graph.append(f'[{source}]{SRGB_VIDEO_ARGS[1]},format=yuv420p[picture]')
+    if compare is not None:
+        # Compare all graded and composited source frames to a separately decoded master.
+        movie_index = len(sequences) + int(bool(brand))
+        cmd += ['-i', str(compare)]
+        graph += [f'[picture]settb=1/{fps},setpts=N[ref]',
+                  f'[{movie_index}:v]settb=1/{fps},setpts=N[delivered]',
+                  '[ref][delivered]ssim=stats_file=match.log:shortest=1[match]']
+        subprocess.run([*cmd,'-filter_complex',';'.join(graph),'-map','[match]','-frames:v',str(frames),
+                        '-an','-f','null','-'],cwd=folder,check=True)
+        scores = [float(v) for v in re.findall(r'\bAll:([\d.]+)',(folder/'match.log').read_text('ascii'))]
+        if len(scores)!=frames or min(scores)<.94:
+            raise ValueError(f'Decoded final picture differs from the authored frame sequence '
+                             f'({len(scores)}/{frames} frames, minimum SSIM {min(scores, default=0):.3f})')
+        return
     target = folder / 'picture.mp4'
     subprocess.run([*cmd, '-filter_complex', ';'.join(graph), '-map', '[picture]', '-an',
                     '-frames:v', str(frames), '-r', str(fps), '-c:v', 'libx264', '-crf', '17',
@@ -92,16 +106,14 @@ def finish_film(project, *, picture=None, output=None, source_wav=None):
     plan = state.get('finish')
     if not isinstance(plan, dict):
         raise ValueError('Add a finish plan to the production project')
-    blender_cut=False
-    if state.get('schema_version') or state.get('scene_checks') or (root/'scenes').is_dir():
-        from tools.scene_preflight import project_checks
-        preview=(state.get('review') or {}).get('preview') or {}
-        blender_cut=project_checks(project,preview,generate=True)
-        if blender_cut:
-            from tools.review_gate import validate
-            errors=validate(project,stage='render',require_contract=True)
-            if errors:
-                raise ValueError('Blender preview is not cleared for mastering:\n'+'\n'.join(errors))
+    from tools.scene_preflight import project_checks
+    preview=(state.get('review') or {}).get('preview') or {}
+    blender_cut=project_checks(project,preview,generate=True,refresh=True)
+    if blender_cut or state.get('schema_version') or ('prompt' in state and 'requirements' in state):
+        from tools.review_gate import validate
+        errors=validate(project,stage='render',require_contract=True)
+        if errors:
+            raise ValueError('Production preview is not cleared for mastering:\n'+'\n'.join(errors))
     story = state.get('story', {})
     fps, frames, size = (story.get(k) for k in ('fps', 'frames', 'target_size'))
     if (type(fps) is not int or fps < 1 or type(frames) is not int or frames < 1
@@ -189,6 +201,13 @@ def finish_film(project, *, picture=None, output=None, source_wav=None):
                    'frames': frames, 'fps': fps, 'size': size, 'signature': logo,
                    'colour_sha256': colour_hash, 'sound_mode': mode, 'mix_sha256': audio_hash,
                    'sound_edit_sha256': edit_hash, 'sound_edit': audio_report, 'perceptual_review': 'pending'}
+        receipt['authored_inputs'] = {a['role']:a['sha256'] for a in preview.get('artifacts',[])
+                                     if a['role'] in ('source','source_manifest')}
+        receipt['picture'] = [
+            dict(pattern=os.path.relpath(pattern,root) if pattern.drive==root.drive else str(pattern),first=first,count=count)
+            for pattern,first,count in sequences]
+        receipt['colour_recipe'] = (os.path.relpath(recipe,root) if recipe and recipe.drive==root.drive
+                                    else str(recipe) if recipe else None)
         if blender_cut:
             origins=[]
             for pattern,first,count in sequences:

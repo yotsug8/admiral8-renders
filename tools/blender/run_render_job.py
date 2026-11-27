@@ -15,6 +15,7 @@ if not __package__:
 from tools.blender.export_render_job import AUDIO_RATE, digest, export, read_wav, record_origin, shot_origin, slice_origin
 from tools.paths import BLENDER
 from tools.render_storage import file_lock
+from tools.review_gate import enclosing_workspace
 from tools.skit.grade import FF, video_timing
 
 REQUIRED = {'schema_version', 'scene', 'out', 'frames', 'size', 'fps'}
@@ -123,18 +124,6 @@ def render_job(job, scene, folder, wav, *, snapshot=None, variant=None):
         return preview
 
 
-def enclosing_workspace(config):
-    """Find the production state surrounding a job, not an unrelated shot-list JSON."""
-    for parent in Path(config).resolve().parents:
-        state = parent / 'project.json'
-        if state.is_file():
-            project = json.loads(state.read_text(encoding='utf-8-sig'))
-            if isinstance(project, dict) and ('story' in project or
-                    ('prompt' in project and 'requirements' in project)):
-                return state
-    return None
-
-
 def check_production_review(project, scene):
     """A production probe must belong to the exact saved scene being rendered."""
     from tools.review_gate import validate
@@ -176,8 +165,8 @@ def check_workspace_jobs(project, jobs, probe):
         state=json.loads(Path(project).read_text(encoding='utf-8-sig'))
         preview=(state.get('review') or {}).get('preview') or {}
         if preview.get('artifacts'):
-            for job in jobs:
-                project_checks(project,preview,generate=True,job=job)
+            for i, job in enumerate(jobs):
+                project_checks(project,preview,generate=True,job=job,refresh=(i == 0))
         for scene in dict.fromkeys(job[1] for job in jobs):
             check_production_review(project, scene)
 
@@ -337,6 +326,7 @@ def run_revision(config, *, probe=False):
     output = relative_path(config.parent, data['out'])
     source = relative_path(config.parent, data['insert'])
     ready_clip = source.suffix.lower() == '.mp4'
+    workspace = enclosing_workspace(config)
     start = data['replace_at']
     if (base.suffix.lower() != '.mp4' or output.suffix.lower() != '.mp4'
             or not output.is_relative_to(config.parent) or output in (base, source)):
@@ -345,7 +335,7 @@ def run_revision(config, *, probe=False):
         raise ValueError('Позиция вставки должна быть неотрицательным номером кадра')
     if not ready_clip:
         job, scene, folder, wav = read_job(source)
-        check_workspace_jobs(enclosing_workspace(config), [(job,scene,folder,wav)], probe)
+        check_workspace_jobs(workspace, [(job,scene,folder,wav)], probe)
         if (not folder.is_relative_to(config.parent) or base.is_relative_to(folder)
                 or output.is_relative_to(folder)):
             raise ValueError('Кэш вставки должен быть в папке ревизии отдельно от её видео')
@@ -362,6 +352,30 @@ def run_revision(config, *, probe=False):
             if digest(original) != data['base_sha256']:
                 raise ValueError('Исходное видео изменилось. Сверьте хеш версии перед правкой')
             insert = source
+            if ready_clip and workspace and not probe:
+                from tools.scene_preflight import project_checks
+                from tools.review_gate import validate
+                preview = json.loads(workspace.read_text(encoding='utf-8-sig')).get('review',{}).get('preview',{})
+                blender = project_checks(workspace, preview, generate=True, refresh=True)
+                errors = validate(workspace, stage='render', require_contract=True)
+                if errors:
+                    raise ValueError('Revision requires a reviewed cut: ' + '\n'.join(errors))
+                if blender:
+                    receipts = workspace.parent/'qa/masters'
+                    timelines = []
+                    for path in (original, insert):
+                        checksum = digest(path)
+                        origin = json.loads((receipts/(checksum+'.json')).read_text(encoding='utf8'))
+                        if origin.get('master_sha256') != checksum or not origin.get('scene_shots'):
+                            raise ValueError('Revision insert or base has no camera timeline')
+                        timelines.append(origin['scene_shots'])
+                    base_shots, insert_shots = timelines
+                    base_count = sum(s['frames'][1]-s['frames'][0] for s in base_shots)
+                    insert_count = sum(s['frames'][1]-s['frames'][0] for s in insert_shots)
+                    proposed = slice_origin(base_shots,0,start)+insert_shots+slice_origin(base_shots,start+insert_count,base_count)
+                    expected = next(a['sha256'] for a in preview['artifacts'] if a['role']=='video')
+                    if proposed!=json.loads((receipts/(expected+'.json')).read_text(encoding='utf8'))['scene_shots']:
+                        raise ValueError('The proposed revision differs from its approved edit')
             if not ready_clip:
                 timing = video_timing(original)
                 count = job['frames'][1] - job['frames'][0]
@@ -371,7 +385,6 @@ def run_revision(config, *, probe=False):
                 insert = render_job(job, scene, folder, wav, snapshot=work / 'insert.mp4')
             edited = replace_frames(original, insert, start, work / 'edited.mp4')
             edited.replace(output)
-            workspace=enclosing_workspace(config)
             if workspace:
                 receipts=workspace.parent/'qa/masters'
                 base_receipt=receipts/(data['base_sha256']+'.json')

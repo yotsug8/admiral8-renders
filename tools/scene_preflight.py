@@ -1,5 +1,6 @@
 """Check an authored Blender shot against its decoded camera preview, without rendering."""
 import argparse
+import ast
 from collections import deque
 from fractions import Fraction
 import hashlib
@@ -9,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import zipfile
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -138,9 +140,75 @@ def compare_screen_layer(spec,frame,coords,measured,dependencies):
                     result.append(sum(patch[dy:dy+3,dx:dx+3].mean()*(x-i if dx else 1-x+i)*
                                       (y-j if dy else 1-y+j) for dx in (0,1) for dy in (0,1)))
     # A real pulse remaining in the unbranded picture must still be reviewed.
-    if max(raw)-min(raw)<9 and max(abs(a-b) for a,b in zip(predicted,measured))<8:
+    contribution = np.subtract(predicted, raw)
+    if (max(raw)-min(raw)<9 and min(abs(contribution[1]-contribution[i]) for i in (0,2))>=8
+            and max(abs(a-b) for a,b in zip(predicted,measured))<8):
         return dict(frame=frame,plate=[round(v,1) for v in raw],composite=[round(v,1) for v in predicted],
                     decoded=[round(v,1) for v in measured],screen=coords)
+
+
+def receiver_pulses(tracks, movie, start, offset, overlay, dependencies):
+    """Confirm a repeated local dark/light return on adjoining points of the same visible receiver."""
+    if not tracks:
+        return []
+    by_frame = {}
+    for track in tracks:
+        for sample in track['samples']:
+            by_frame.setdefault(sample[0], []).append(sample)
+    w, h = map(int, subprocess.check_output([os.getenv('FFPROBE','ffprobe'), '-v','error',
+        '-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0:s=x',str(movie)]).split(b'x'))
+    stop = offset + max(by_frame) - start + 1
+    cmd = [os.getenv('FFMPEG','ffmpeg'), '-v','error','-xerror','-i',str(movie),'-map','0:v:0',
+           '-an','-frames:v',str(stop),'-fps_mode','passthrough','-pix_fmt','gray','-f','rawvideo','pipe:1']
+    radius = max(1, min(4, round(min(w,h)*.004)))
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+        try:
+            for index in range(stop):
+                raw = proc.stdout.read(w*h)
+                if len(raw) != w*h:
+                    raise ValueError('Incomplete receiver footage')
+                im = np.frombuffer(raw, 'u1').reshape(h,w)
+                for sample in by_frame.get(start+index-offset, []):
+                    x,y = int(sample[1]*w), int(sample[2]*h)
+                    patch = im[max(0,y-radius):y+radius+1, max(0,x-radius):x+radius+1]
+                    sample.append(round(float(patch.mean()),2))
+            if proc.wait():
+                raise ValueError('Receiver footage could not be decoded')
+        finally:
+            proc.stdout.close()
+            if proc.poll() is None: proc.kill()
+    groups = {}
+    for track in tracks:
+        group = (track['surface'], track['light'], track['camera'])
+        for a,b,c in zip(track['samples'],track['samples'][1:],track['samples'][2:]):
+            if a[0]+1 != b[0] or b[0]+1 != c[0] or a[3] != b[3] or b[3] != c[3]:
+                continue
+            left, right = b[4]-a[4], b[4]-c[4]
+            strength = min(abs(left),abs(right))
+            if left*right <= 0 or strength < 8 or abs(a[4]-c[4]) > 8:
+                continue
+            coords = [s[1:3] for s in (a,b,c)]
+            levels = [s[4] for s in (a,b,c)]
+            if overlay and compare_screen_layer(overlay,b[0],coords,levels,dependencies):
+                continue
+            witness = dict(frame=b[0], screen=coords, luma=levels, blocker=b[3], pulse=strength)
+            groups.setdefault(group, {}).setdefault((b[0], left>0), []).append(witness)
+    findings = []
+    for subjects, frames in groups.items():
+        witnesses = []
+        for (f, up), points in frames.items():
+            for p in points:
+                pos = p['screen'][1]
+                near = lambda q: math.dist(q['screen'][1], pos) < .09
+                if not any(other is not p and near(other) for other in points):
+                    continue
+                if any(near(q) for k in (f-2,f-1,f+1,f+2) for q in frames.get((k,not up), [])):
+                    witnesses.append(p)
+        if witnesses:
+            best = max(witnesses, key=lambda w:w['pulse'])
+            findings.append(dict(kind='receiver_pulse', subjects=list(subjects), frame=best['frame'],
+                peak=best['pulse'], samples=[[w['frame'],w['pulse']] for w in witnesses], native_witness=witnesses))
+    return findings
 
 
 def check_tracked_pixels(scene,movie,events,geometry,offset,camera,temp,overlay=None):
@@ -220,7 +288,7 @@ def check_tracked_pixels(scene,movie,events,geometry,offset,camera,temp,overlay=
 
 def read_rules(path):
     data=json.loads(path.read_text(encoding='utf-8-sig')) if path else {}
-    if not isinstance(data,dict) or set(data)-{'relations','intent','screen_layer'}: raise ValueError('Invalid checks file')
+    if not isinstance(data,dict) or set(data)-{'relations','intent','screen_layer','receivers'}: raise ValueError('Invalid checks file')
     if 'screen_layer' in data:
         layer=dict(data['screen_layer'])
         for field in ('image','plates'): layer[field]=str((path.parent/layer[field]).resolve())
@@ -267,6 +335,10 @@ def measure(scene,movie,output,*,rules=None,frames=None,offset=0,camera=None):
         if camera: cmd.extend(['--camera',camera])
         subprocess.run(cmd,check=True)
         data=json.loads((tmp/'geometry.json').read_text(encoding='utf-8'))
+        tracks = data.pop('receiver_tracks')
+        data['receiver_samples'] = sum(len(t['samples']) for t in tracks)
+        data['findings'].extend(receiver_pulses(tracks,movie,data['frames'][0],offset,
+                                                policy.get('screen_layer'),data['dependencies']))
         image_findings,total=check_picture(movie,data,offset)
         data['findings'].extend(check_tracked_pixels(scene,movie,image_findings,data,offset,camera,tmp,policy.get('screen_layer')))
         data['screen_candidates']=image_findings
@@ -312,7 +384,31 @@ def require_action_contacts(beats, relations, frames, offset):
             raise ValueError(f"Bind the grasp or hand-off in beat {beat['id']} to its contacting surfaces")
 
 
-def project_checks(project,review,*,generate=False,job=None):
+def requires_blender(root, members=()):
+    """Detect editable stages and Blender authoring inputs outside the default scene directory."""
+    for folder, dirs, files in os.walk(root):
+        if Path(folder) == root:
+            dirs[:] = [n for n in dirs if n not in ('qa', 'frames', 'renders', '.git')]
+        if any(n.lower().endswith('.blend') for n in files):
+            return True
+    for p in members:
+        if p.suffix.lower() == '.py':
+            tree = ast.parse(p.read_text(encoding='utf-8-sig'), filename=str(p))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import) and any(n.name.split('.')[0]=='bpy' for n in node.names):
+                    return True
+                if isinstance(node, ast.ImportFrom) and (node.module or '').split('.')[0]=='bpy':
+                    return True
+        if p.suffix.lower() == '.zip':
+            if not zipfile.is_zipfile(p):
+                raise ValueError(f'Invalid source archive {p.name}')
+            with zipfile.ZipFile(p) as archive:
+                if any(n.lower().endswith('.blend') for n in archive.namelist()):
+                    return True
+    return False
+
+
+def project_checks(project,review,*,generate=False,job=None,refresh=False):
     """One check per used Blender shot; consecutive scopes cover the reviewed cut."""
     from tools.story_review import source_members
     root=Path(project).resolve().parent
@@ -323,18 +419,14 @@ def project_checks(project,review,*,generate=False,job=None):
         if not p.is_relative_to(root): raise ValueError('Check input outside the production workspace')
         return p
     if 'source' not in artifacts or 'video' not in artifacts:
-        if job or state.get('scene_checks') or any((root/'scenes').glob('*.blend')):
+        if job or state.get('scene_checks') or requires_blender(root):
             raise ValueError('Blender production requires a reviewed source and camera preview')
-        return
-    primary=local(artifacts['source']['path'])
-    if primary.suffix.lower()!='.blend' and 'source_manifest' not in artifacts and not state.get('scene_checks'):
-        if job or any((root/'scenes').glob('*.blend')):
-            raise ValueError('Include the working Blender stage in the source manifest')
         return
     members=source_members(root,artifacts)
     blends={p for p in members if p.suffix.lower()=='.blend'}
     if not blends:
-        if job or state.get('scene_checks') or any((root/'scenes').rglob('*.blend')):
+        authored = members | ({local(artifacts['source_archive']['path'])} if 'source_archive' in artifacts else set())
+        if job or state.get('scene_checks') or requires_blender(root, authored):
             raise ValueError('Working Blender stage is missing from the source manifest')
         return
     movie=local(artifacts['video']['path'])
@@ -372,7 +464,8 @@ def project_checks(project,review,*,generate=False,job=None):
         sig=signature(scene,movie,rules,frames,covered,camera)
         key=hashlib.sha256(json.dumps(sig,sort_keys=True).encode()).hexdigest()
         path=root/'qa/preflight'/(key+'.json')
-        if generate and not path.exists(): measure(scene,movie,path,rules=rules,frames=frames,offset=covered,camera=camera)
+        if refresh or (generate and not path.exists()):
+            measure(scene,movie,path,rules=rules,frames=frames,offset=covered,camera=camera)
         if not path.is_file(): raise ValueError(f'Missing current measured camera/geometry check for {scene.name}. Run scene_preflight.py --project.')
         data=json.loads(path.read_text(encoding='utf-8'))
         if data.get('inputs')!=sig or not data.get('cameras') or not data.get('camera_samples'):

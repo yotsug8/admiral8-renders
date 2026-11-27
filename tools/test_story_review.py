@@ -96,11 +96,19 @@ class StoryReviewTests(unittest.TestCase):
             brush.ellipse((px-w*.06,h*.41,px+w*.06,h*.58),fill=(63,198,166))
             return image
         cls.scene_frame=staticmethod(scene_frame)
-        subprocess.run(['ffmpeg','-v','error','-f','rawvideo','-pixel_format','rgb24',
-                        '-video_size','64x48','-framerate','12','-i','pipe:0',
-                        '-f','lavfi','-i','sine=frequency=550:sample_rate=24000','-t','1',
-                        '-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',str(movie)],check=True,
-                       input=b''.join(scene_frame(i,(64,48)).tobytes() for i in range(12)))
+        from tools.finish_film import finish_film
+        frames = cls.work/'source/frames'
+        frames.mkdir()
+        for f in range(12):
+            scene_frame(f,(160,120)).save(frames/f'p{f}.png')
+        tone = cls.work/'audio/tone.wav'
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=frequency=550:sample_rate=48000',
+                        '-t','1',str(tone)],check=True)
+        cls.state.write_text(json.dumps(dict(story=dict(fps=12,frames=12,target_size=[160,120]),
+            finish=dict(picture=[dict(pattern='source/frames/p%d.png',first=0,count=12)],signature=False),
+            review=dict(preview=dict(artifacts=[dict(role='source',path='source/motion.txt',sha256=sha256(scene))])))),
+            encoding='utf8')
+        finish_film(cls.state,output=movie,source_wav=tone)
         detail = cls.work/'qa/detail.png'
         cap = capture_detail(cls.work,scene_frame,6,(64,48),(160,120),scene,detail)
         def record(path):
@@ -297,10 +305,16 @@ class StoryReviewTests(unittest.TestCase):
         for req in self.doc['requirements']:
             req.update(status='verified',method='Synthetic gate fixture.',revision=revision,
                        evidence_files=[report['reading']])
+        self.preview.update({k:copy.deepcopy(report[k]) for k in
+                             ('observations','guide_sha256','reviewed_at','coverage_note')})
         self.assertEqual(self.errors('final'),[])
-        self.assertEqual(mark_ready(self.state),[])
+        video = self.work/next(r['path'] for r in report['artifacts'] if r['role']=='video')
+        self.assertEqual(mark_ready(self.state,movie=video),[])
         self.doc['status']='ready_for_user_review'
         self.assertEqual(json.loads(self.state.read_text('utf8')),self.doc)
+        other = video.with_name('unreviewed.mp4')
+        shutil.copyfile(video,other)
+        self.assertIn('exact video',str(mark_ready(self.state,movie=other)))
 
     def test_omitted_unknown_out_of_shot_or_stale_action_blocks(self):
         self.preview['beat_observations'].clear()

@@ -1295,7 +1295,26 @@ def render(ep, out_path, consts_dir="dotaconstants/build", *, picture_range=None
     previous = FISH_TEMP, FISH_SPEED
     try:
         with _output_lock(out_path), _run_workspace() as work_dir:
+            from tools.review_gate import enclosing_workspace
+            project = enclosing_workspace(out_path)
+            if project:
+                from tools.review_gate import episode_digest, validate, verify_episode
+                episode_hash = episode_digest(ep)
+                if picture_range is None and not (local_voice or os.getenv('FV_DRAFT') or os.getenv('FV_QA_ONLY')):
+                    errors = validate(project, stage='render', require_contract=True)
+                    if errors:
+                        raise ValueError('Production preview is not cleared for rendering:\n'+'\n'.join(errors))
+                    preview=json.loads(project.read_text(encoding='utf-8-sig'))['review']['preview']
+                    verify_episode(project.parent,{r['role']:r for r in preview['artifacts']},episode_hash)
             _render(ep, out_path, consts_dir, work_dir, picture_range=picture_range, local_voice=local_voice)
+            if project and picture_range is None and not os.getenv('FV_QA_ONLY'):
+                from tools.blender.export_render_job import digest
+                from tools.review_gate import video_stream_hash
+                checksum = digest(out_path)
+                receipt = work_dir/'browser-master.json'
+                receipt.write_text(json.dumps(dict(master_sha256=checksum, browser_episode=episode_hash,
+                    video_stream=video_stream_hash(work_dir/'video.mp4'))),encoding='utf8')
+                atomic_copy(receipt, project.parent/'qa/masters'/(checksum+'.json'))
     finally:
         FISH_TEMP, FISH_SPEED = previous
 

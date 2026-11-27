@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from tools.blender.export_render_job import digest
-from tools.finish_film import finish_film
+from tools.finish_film import encode_picture, finish_film, picture_sources
 from tools.skit.grade import video_timing
 
 
@@ -48,6 +48,10 @@ class MasterEditTests(unittest.TestCase):
             master = finish_film(project)
             sha = digest(master)
             self.assertEqual(video_timing(master)['count'], 4)
+            source = picture_sources(plan['picture'],root,24)
+            encode_picture('ffmpeg',source,24,(64,48),4,'null',False,root,compare=master)
+            with self.assertRaisesRegex(ValueError,'Decoded final picture differs'):
+                encode_picture('ffmpeg',source[::-1],24,(64,48),4,'null',False,root,compare=master)
             self.assertTrue((root/'qa/masters'/f'{sha}.json').is_file())
             plan['picture'][1]['fps']=30
             project.write_text(json.dumps(state))

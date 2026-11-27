@@ -9,6 +9,7 @@ contract as final review. Validation does not produce evidence or certify that
 all applicable rules were found.
 """
 import argparse
+from contextlib import nullcontext
 from datetime import datetime
 import hashlib
 import json
@@ -37,6 +38,18 @@ def initial_requirements():
              'source': 'PROJECT_GUIDE.md#quality-standard', 'criterion': '',
              'status': 'not_tested', 'method': '', 'evidence_files': []}
             for domain in DOMAINS]
+
+
+def enclosing_workspace(config):
+    """Locate the production state shared by browser, Blender and editing jobs."""
+    for parent in Path(config).resolve().parents:
+        state = parent/'project.json'
+        if state.is_file():
+            project = json.loads(state.read_text(encoding='utf-8-sig'))
+            if isinstance(project, dict) and ('story' in project or
+                    ('prompt' in project and 'requirements' in project)):
+                return state
+    return None
 
 
 def sha256(path):
@@ -249,8 +262,10 @@ def validate(project_file, guide=None, stage='final', *, require_contract=False)
     if managed and roles.issuperset({'source','video'}):
         from tools.scene_preflight import project_checks
         try:
-            project_checks(project_file,review)
-        except (OSError,ValueError,TypeError,KeyError) as exc:
+            blender = project_checks(project_file,review)
+            if stage == 'final':
+                verify_master(project_file, project, review, blender)
+        except (OSError,ValueError,TypeError,KeyError,SyntaxError,subprocess.CalledProcessError) as exc:
             errors.append(f'scene preflight: {exc}')
     if stage == 'render':
         return errors
@@ -296,19 +311,120 @@ def validate(project_file, guide=None, stage='final', *, require_contract=False)
     return errors
 
 
-def mark_ready(project_file, guide=None):
+def video_stream_hash(movie):
+    """Hash compressed picture packets independently of audio, timestamps and the container."""
+    result = subprocess.check_output([os.getenv('FFMPEG','ffmpeg'),'-v','error','-xerror','-i',str(movie),
+             '-map','0:v:0','-c:v','copy','-f','hash','-hash','sha256','-'],text=True).strip()
+    if not re.fullmatch(r'SHA256=[0-9a-f]{64}',result):
+        raise ValueError('Cannot identify the picture stream')
+    return result.split('=',1)[1]
+
+
+def episode_digest(episode):
+    return hashlib.sha256(json.dumps(episode,sort_keys=True,ensure_ascii=False,
+                                     separators=(',',':')).encode('utf8')).hexdigest()
+
+
+def verify_episode(root, assets, checksum):
+    from tools.story_review import source_members
+    for p in source_members(root,assets):
+        if p.suffix.lower()=='.json' and episode_digest(json.loads(p.read_text(encoding='utf-8-sig'))) == checksum:
+            return
+    raise ValueError('The browser render belongs to another authored episode')
+
+
+def verify_master(project_file, state, review, blender, *, compare=False):
+    """Verify the actual final file, its producer and its working sources on every route."""
+    from tools.finish_film import encode_picture, picture_fingerprint, picture_sources
+    from tools.skit.grade import video_timing
+    root = project_file.parent
+    assets = {r['role']:r for r in review['artifacts']}
+    movie = (root/assets['video']['path']).resolve(strict=True)
+    checksum = sha256(movie)
+    if not movie.is_relative_to(root) or movie.suffix.lower() != '.mp4' or checksum != assets['video']['sha256']:
+        raise ValueError('The requested master must be the reviewed MP4')
+    folder = root/'qa/masters'
+    path = folder/(checksum+'.json')
+    if not path.is_file():
+        raise ValueError('Final MP4 has no production receipt. Master the checked inputs before delivery.')
+    origin = json.loads(path.read_text(encoding='utf8'))
+    if origin.get('master_sha256') != checksum:
+        raise ValueError('Receipt belongs to another master')
+    story = state['story']
+    timing = video_timing(movie)
+    if (list(timing['size']),timing['fps'],timing['count']) != (story['target_size'],story['fps'],story['frames']):
+        raise ValueError('Final master has the wrong dimensions, cadence or number of frames')
+    if blender:
+        preview = {r['role']:r for r in review.get('preview',{}).get('artifacts',[])}
+        expected = json.loads((folder/(preview['video']['sha256']+'.json')).read_text(encoding='utf8'))
+        if not origin.get('scene_shots') or expected.get('scene_shots') != origin['scene_shots']:
+            raise ValueError('Final Blender camera timeline differs from the reviewed preview')
+        if not origin.get('picture_sha256'):
+            raise ValueError('A camera timeline alone cannot release a Blender cut. Master its verified frames.')
+    elif 'browser_episode' in origin:
+        if origin.get('video_stream') != video_stream_hash(movie):
+            raise ValueError('The final picture is not the recorded browser output')
+        verify_episode(root, assets, origin['browser_episode'])
+        return
+    elif not origin.get('picture_sha256'):
+        raise ValueError('Unknown source of the final picture. Use a checked production output.')
+    if origin.get('picture_sha256'):
+        sources = {k:assets[k]['sha256'] for k in ('source','source_manifest') if k in assets}
+        if origin.get('authored_inputs') != sources:
+            raise ValueError('Master was assembled using different authored inputs')
+        sequences = picture_sources(origin['picture'],root,story['fps'])
+        if (sum(s[2] for s in sequences)!=story['frames'] or
+                picture_fingerprint(sequences,tuple(story['target_size']))!=origin['picture_sha256']):
+            raise ValueError('Source picture differs from the assembled master')
+        if blender:
+            for (pattern,first,count), shot in zip(sequences,origin['scene_shots'],strict=True):
+                manifest = json.loads((pattern.parent/'render_job.json').read_text(encoding='utf8'))
+                if (manifest['source']!=shot['source'] or manifest['camera']!=shot['camera'] or
+                        [first,first+count]!=shot['frames'] or pattern.name!='f%04d.png'):
+                    raise ValueError('Master sequence has another scene, camera or interval')
+                for f in range(first,first+count):
+                    image = pattern.with_name(pattern.name%f)
+                    if image.with_suffix('.sha256').read_text('ascii')!=sha256(image):
+                        raise ValueError('Blender producer frame has changed')
+        if compare:
+            from tools.shot_colour import colour_filter
+            recipe = (root/origin['colour_recipe']).resolve(strict=True) if origin.get('colour_recipe') else None
+            if (sha256(recipe) if recipe else None) != origin['colour_sha256']:
+                raise ValueError('Master colour correction differs from the measured frames')
+            with tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                with (colour_filter(recipe,story['frames'],work) if recipe else nullcontext('null')) as grade:
+                    encode_picture(os.getenv('FFMPEG','ffmpeg'),sequences,story['fps'],story['target_size'],
+                                   story['frames'],grade,origin['signature'],work,compare=movie)
+
+
+def mark_ready(project_file, guide=None, *, movie=None):
     """Explicitly mark reviewed metadata ready; preserve the file on validation failure."""
     project_file = Path(project_file).resolve()
     try:
         before = project_file.read_bytes()
+        blender = False
         submitted = json.loads(before.decode('utf-8-sig'))
         review = submitted.get('review') if isinstance(submitted, dict) else None
-        if isinstance(review, dict) and submitted.get('schema_version') and review.get('artifacts'):
+        if movie is not None:
+            videos = [r for r in (review or {}).get('artifacts',[]) if isinstance(r,dict) and r.get('role')=='video']
+            if len(videos)!=1 or (project_file.parent/videos[0]['path']).resolve()!=Path(movie).resolve(strict=True):
+                raise ValueError('Only the exact video in the current final review may be delivered')
+        if isinstance(review, dict) and isinstance(submitted.get('story'),dict) and review.get('artifacts'):
             from tools.scene_preflight import project_checks
-            project_checks(project_file, review, generate=True)
+            blender = project_checks(project_file, review, generate=True, refresh=True)
+            project_checks(project_file, review.get('preview',{}), generate=True, refresh=True)
+            preview_errors = validate(project_file, guide, stage='render', require_contract=True)
+            if preview_errors:
+                return preview_errors
         errors = validate(project_file, guide, require_contract=True)
         if errors:
             return errors
+        if isinstance(review,dict) and isinstance(submitted.get('story'),dict):
+            verify_master(project_file,submitted,review,blender,compare=True)
+            video = next(r for r in review['artifacts'] if r['role']=='video')
+            if sha256(project_file.parent/video['path']) != video['sha256']:
+                raise ValueError('Master changed during delivery verification')
         if project_file.read_bytes() != before:
             return ['Project changed during verification; retry after the writer finishes']
         project = json.loads(before.decode('utf-8-sig'))
@@ -329,25 +445,30 @@ def mark_ready(project_file, guide=None):
             if temporary is not None and temporary.exists():
                 temporary.unlink()
         return []
-    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, SyntaxError, subprocess.CalledProcessError) as exc:
         return [f'Cannot mark project ready: {exc}']
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', type=Path, help='Path to the work project.json')
-    parser.add_argument('--mark-ready', action='store_true',
+    output_mode = parser.add_mutually_exclusive_group()
+    output_mode.add_argument('--mark-ready', action='store_true',
                         help='Atomically set ready_for_user_review only after validation passes')
+    output_mode.add_argument('--deliver',type=Path,metavar='MP4',
+                             help='Recheck and return this exact final MP4 for handoff')
     parser.add_argument('--stage', choices=('plan', 'screening', 'render', 'final'), default='final')
     args = parser.parse_args(argv)
-    if args.mark_ready and args.stage != 'final':
-        parser.error('--mark-ready requires --stage final')
-    errors = (mark_ready(args.project) if args.mark_ready else
+    if (args.mark_ready or args.deliver) and args.stage != 'final':
+        parser.error('Delivery requires --stage final')
+    errors = (mark_ready(args.project,movie=args.deliver) if args.mark_ready or args.deliver else
               validate(args.project, stage=args.stage, require_contract=True))
     success = {'plan': 'plan_ready', 'screening': 'screening_evidence_ready',
                'render': 'render_ready', 'final': 'metadata_ready'}
     output = {'status': 'blocked' if errors else success[args.stage], 'errors': errors,
               'limits': 'Hashes, decoded media and declared technical scopes do not certify artistic quality.'}
+    if not errors and args.deliver:
+        output.update(status='ready_for_user_review',video=str(args.deliver.resolve()))
     if args.stage == 'plan' and not errors:
         output['contract_sha256'] = story_digest(json.loads(args.project.read_text(encoding='utf-8-sig')))
     print(json.dumps(output, ensure_ascii=True, indent=2))

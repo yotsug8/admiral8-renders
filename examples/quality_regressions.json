@@ -8,6 +8,7 @@
     "tools.test_world_preflight",
     "tools.test_prop_transfer",
     "tools.test_scene_obstacles",
+    "tools.test_scene_preflight",
     "tools.test_screen_motion",
     "tools.test_lookdev_surfaces",
     "tools.test_preview_lights",

@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
+import subprocess
 import tempfile
 import sys
 
@@ -245,6 +246,12 @@ def validate(project_file, guide=None, stage='final', *, require_contract=False)
                 errors.append(f'defects[{index}]: description and current revision required')
             file_record(defect.get('evidence'), f'defects[{index}].evidence')
 
+    if managed and roles.issuperset({'source','video'}):
+        from tools.scene_preflight import project_checks
+        try:
+            project_checks(project_file,review)
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            errors.append(f'scene preflight: {exc}')
     if stage == 'render':
         return errors
 
@@ -294,6 +301,11 @@ def mark_ready(project_file, guide=None):
     project_file = Path(project_file).resolve()
     try:
         before = project_file.read_bytes()
+        submitted = json.loads(before.decode('utf-8-sig'))
+        review = submitted.get('review') if isinstance(submitted, dict) else None
+        if isinstance(review, dict) and submitted.get('schema_version') and review.get('artifacts'):
+            from tools.scene_preflight import project_checks
+            project_checks(project_file, review, generate=True)
         errors = validate(project_file, guide, require_contract=True)
         if errors:
             return errors
@@ -317,7 +329,7 @@ def mark_ready(project_file, guide=None):
             if temporary is not None and temporary.exists():
                 temporary.unlink()
         return []
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         return [f'Cannot mark project ready: {exc}']
 
 

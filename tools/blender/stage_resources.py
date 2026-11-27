@@ -9,7 +9,6 @@ import tempfile
 from urllib.parse import quote, unquote
 
 import bpy
-from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
@@ -208,13 +207,19 @@ def bind(objects, asset, scene, rest):
 
 
 def bounds(objects):
-    points = []
+    low, high = [math.inf]*3, [-math.inf]*3
     graph = bpy.context.evaluated_depsgraph_get()
     for obj in objects:
-        if obj.type == 'MESH':
+        if obj.type == 'MESH' and not obj.hide_render:
             ev = obj.evaluated_get(graph)
-            points.extend(ev.matrix_world @ Vector(v) for v in ev.bound_box)
-    return [min(v[i] for v in points) for i in range(3)], [max(v[i] for v in points) for i in range(3)]
+            for vertex in ev.data.vertices:
+                point = ev.matrix_world @ vertex.co
+                for i in range(3):
+                    low[i] = min(low[i], point[i])
+                    high[i] = max(high[i], point[i])
+    if not math.isfinite(low[0]):
+        raise ValueError('Staged asset has no renderable mesh surface')
+    return low, high
 
 
 def relight(objects, settings):
@@ -275,7 +280,7 @@ def build(recipe, output, receipt):
     # character at the origin. Authored sets and explicit blocking keep their
     # coordinate system; the artist edits the collection anchor for each asset.
     right = None
-    for asset,anchor,objects,row in sorted(staged,key=lambda s:s[0]['kind']!='character'):
+    for asset,anchor,objects,row in sorted(staged,key=lambda s:('location' not in s[0],s[0]['kind']!='character')):
         goal = asset.get('height_m')
         if goal is not None:
             low,high = bounds(objects)

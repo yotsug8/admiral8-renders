@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from render_storage import file_lock
+from render_storage import atomic_copy, file_lock
 from media_color import SRGB_VIDEO_ARGS
 from skit.grade import FF, video_timing
 
@@ -23,6 +23,34 @@ AUDIO_RATE = 48_000
 def digest(path):
     with path.open('rb') as source:
         return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
+def shot_origin(source,frames,camera=None):
+    return dict(source=source,frames=list(frames),camera=camera)
+
+
+def record_origin(workspace,movie,shots):
+    """Keep the producer's camera timeline with the existing hash-addressed master receipts."""
+    checksum=digest(movie)
+    dest=Path(workspace).parent/'qa/masters'/(checksum+'.json')
+    receipt=json.loads(dest.read_text(encoding='utf8')) if dest.exists() else {}
+    receipt.update(master_sha256=checksum,scene_shots=shots)
+    with TemporaryDirectory() as folder:
+        p=Path(folder)/'receipt.json'
+        p.write_text(json.dumps(receipt),encoding='utf8')
+        atomic_copy(p,dest)
+
+
+def slice_origin(shots,start,stop):
+    result=[]
+    offset=0
+    for shot in shots:
+        a,b=shot['frames']
+        low=max(0,start-offset)
+        high=min(b-a,stop-offset)
+        if low<high: result.append(dict(shot,frames=[a+low,a+high]))
+        offset+=b-a
+    return result
 
 
 def verify_textures(scene, job):

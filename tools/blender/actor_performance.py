@@ -51,18 +51,10 @@ class Performance:
     def arm(self,side,goal,orient,twist=Quaternion()):
         upper,lower,hand=[n+'_'+side for n in ('bicep','elbow','wrist')]
         shoulder,joint,tip=[self.matrix(n).translation for n in (upper,lower,hand)]
-        u=goal-shoulder
-        a,b=(joint-shoulder).length,(tip-joint).length
-        if u.length<.01:return
-        axis=u.normalized()
-        d=max(abs(a-b)+.005,min(u.length,a+b-.010))
-        pole=joint-shoulder-axis*(joint-shoulder).dot(axis)
-        if pole.length<.001:return
-        x=(a*a-b*b+d*d)/(2*d)
-        hinge=shoulder+axis*x+pole.normalized()*math.sqrt(max(0.,a*a-x*x))
-        self.turn(upper,(joint-shoulder).rotation_difference(hinge-shoulder))
+        mid, end = hinge(shoulder, joint, tip, goal, joint-shoulder)
+        self.turn(upper,(joint-shoulder).rotation_difference(mid-shoulder))
         joint,tip=[self.matrix(n).translation for n in (lower,hand)]
-        self.turn(lower,(tip-joint).rotation_difference(shoulder+axis*d-joint))
+        self.turn(lower,(tip-joint).rotation_difference(end-joint))
         orientation=self.matrix(hand).to_quaternion()
         self.turn(hand,twist@orient@orientation.inverted())
 
@@ -77,11 +69,17 @@ class Performance:
 
 
 def hinge(shoulder,joint,wrist,goal,pole):
-    front=(goal-shoulder).normalized()
     upper=(joint-shoulder).length;lower=(wrist-joint).length
-    reach=min(upper+lower-.008,max(abs(upper-lower)+.015,(goal-shoulder).length))
+    if min(upper,lower) < 1e-9:
+        raise ValueError('Two-bone chain contains a zero-length segment')
+    direction = goal-shoulder
+    front = direction.normalized() if direction.length else (joint-shoulder).normalized()
+    margin = min(upper,lower)*1e-5
+    reach=min(upper+lower-margin,max(abs(upper-lower)+margin,direction.length))
     center=(upper*upper-lower*lower+reach*reach)/(2*reach)
     radial=pole-front*front.dot(pole)
-    if radial.length<.00001:
+    if radial.length < 1e-7*max(pole.length,1e-9):
         radial=(joint-shoulder)-front*(joint-shoulder).dot(front)
+    if radial.length < 1e-7*upper:
+        radial=front.orthogonal()
     return shoulder+front*center+radial.normalized()*math.sqrt(max(0.,upper*upper-center*center)),shoulder+front*reach

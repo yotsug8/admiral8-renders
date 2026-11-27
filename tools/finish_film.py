@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image
 
-from tools.blender.export_render_job import AUDIO_RATE, digest, mux_wav, read_wav
+from tools.blender.export_render_job import AUDIO_RATE, digest, mux_wav, read_wav, shot_origin
 from tools.creator_brand import BRAND, signature
 from tools.media_color import SRGB_VIDEO_ARGS
 from tools.render_storage import file_lock, atomic_copy
@@ -92,6 +92,16 @@ def finish_film(project, *, picture=None, output=None, source_wav=None):
     plan = state.get('finish')
     if not isinstance(plan, dict):
         raise ValueError('Add a finish plan to the production project')
+    blender_cut=False
+    if state.get('schema_version') or state.get('scene_checks') or (root/'scenes').is_dir():
+        from tools.scene_preflight import project_checks
+        preview=(state.get('review') or {}).get('preview') or {}
+        blender_cut=project_checks(project,preview,generate=True)
+        if blender_cut:
+            from tools.review_gate import validate
+            errors=validate(project,stage='render',require_contract=True)
+            if errors:
+                raise ValueError('Blender preview is not cleared for mastering:\n'+'\n'.join(errors))
     story = state.get('story', {})
     fps, frames, size = (story.get(k) for k in ('fps', 'frames', 'target_size'))
     if (type(fps) is not int or fps < 1 or type(frames) is not int or frames < 1
@@ -179,6 +189,21 @@ def finish_film(project, *, picture=None, output=None, source_wav=None):
                    'frames': frames, 'fps': fps, 'size': size, 'signature': logo,
                    'colour_sha256': colour_hash, 'sound_mode': mode, 'mix_sha256': audio_hash,
                    'sound_edit_sha256': edit_hash, 'sound_edit': audio_report, 'perceptual_review': 'pending'}
+        if blender_cut:
+            origins=[]
+            for pattern,first,count in sequences:
+                job=json.loads((pattern.parent/'render_job.json').read_text(encoding='utf8'))
+                if pattern.name!='f%04d.png' or job['fps']!=fps or tuple(job['size'])!=size:
+                    raise ValueError('Master must use the checked Blender frame sequence')
+                for i in range(first,first+count):
+                    frame=pattern.with_name(pattern.name%i)
+                    if frame.with_suffix('.sha256').read_text('ascii')!=digest(frame):
+                        raise ValueError(f'Source frame changed: {frame}')
+                origins.append(shot_origin(job['source'],[first,first+count],job.get('camera')))
+            preview_hash=next(a['sha256'] for a in preview['artifacts'] if a['role']=='video')
+            expected=json.loads((root/'qa/masters'/(preview_hash+'.json')).read_text(encoding='utf8'))['scene_shots']
+            if origins!=expected: raise ValueError('Master frames differ from the approved camera timeline')
+            receipt['scene_shots']=origins
         path = work / 'receipt.json'
         path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding='utf-8')
         atomic_copy(path, root / 'qa/masters' / f'{sha}.json')

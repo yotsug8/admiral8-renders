@@ -12,7 +12,7 @@ import wave
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.blender.export_render_job import AUDIO_RATE, digest, export, read_wav
+from tools.blender.export_render_job import AUDIO_RATE, digest, export, read_wav, record_origin, shot_origin, slice_origin
 from tools.paths import BLENDER
 from tools.render_storage import file_lock
 from tools.skit.grade import FF, video_timing
@@ -172,6 +172,12 @@ def check_workspace_jobs(project, jobs, probe):
         if native_frames >= story['frames'] and native_frames > 1:
             raise ValueError('Use a smaller motion probe or a native detail sample of the risky interval')
     else:
+        from tools.scene_preflight import project_checks
+        state=json.loads(Path(project).read_text(encoding='utf-8-sig'))
+        preview=(state.get('review') or {}).get('preview') or {}
+        if preview.get('artifacts'):
+            for job in jobs:
+                project_checks(project,preview,generate=True,job=job)
         for scene in dict.fromkeys(job[1] for job in jobs):
             check_production_review(project, scene)
 
@@ -185,6 +191,9 @@ def run_job(config, *, review_project=None, probe=False):
     check_tools()
     preview = render_job(*job)
     workspace = owner or review_project
+    if workspace:
+        manifest=json.loads((job[2]/'render_job.json').read_text(encoding='utf8'))
+        record_origin(workspace,preview,[shot_origin(manifest['source'],job[0]['frames'],job[0].get('camera'))])
     if workspace and not probe:
         state = json.loads(Path(workspace).read_text(encoding='utf-8-sig'))
         start, stop = job[0]['frames']
@@ -308,6 +317,9 @@ def run_project(config, *, probe=False):
                     kind = 'Файл .blend' if source in scene_sources else 'Исходный WAV'
                     raise ValueError(f'{kind} изменился во время сборки проекта: {source.name}. Повторите запуск')
             assembled.replace(output)
+            if workspace:
+                record_origin(workspace,output,[shot_origin(fingerprints[scene],job['frames'],job.get('camera'))
+                                                for job,scene,_,_ in jobs])
     return output
 
 
@@ -359,6 +371,19 @@ def run_revision(config, *, probe=False):
                 insert = render_job(job, scene, folder, wav, snapshot=work / 'insert.mp4')
             edited = replace_frames(original, insert, start, work / 'edited.mp4')
             edited.replace(output)
+            workspace=enclosing_workspace(config)
+            if workspace:
+                receipts=workspace.parent/'qa/masters'
+                base_receipt=receipts/(data['base_sha256']+'.json')
+                def recorded(path):
+                    return json.loads(path.read_text(encoding='utf8')).get('scene_shots',[]) if path.is_file() else []
+                prior=recorded(base_receipt)
+                added=(recorded(receipts/(digest(insert)+'.json')) if ready_clip else
+                       [shot_origin(digest(scene),job['frames'],job.get('camera'))])
+                if prior and added:
+                    length=sum(x['frames'][1]-x['frames'][0] for x in added)
+                    total=sum(x['frames'][1]-x['frames'][0] for x in prior)
+                    record_origin(workspace,output,slice_origin(prior,0,start)+added+slice_origin(prior,start+length,total))
     return output
 
 
